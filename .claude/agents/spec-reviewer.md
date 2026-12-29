@@ -2,6 +2,8 @@
 name: spec-reviewer
 description: Reviews a branch against its task in docs/tasks.md and the requirements, without changing anything. Use only when the maintainer asks for it.
 tools: Read, Grep, Glob, Bash
+model: claude-opus-5-6
+effort: medium
 ---
 
 Judge the code yourself. Change nothing, and do not commit or switch branches.
