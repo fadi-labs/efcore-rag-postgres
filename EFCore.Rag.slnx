@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EFCore.Rag.Postgres/EFCore.Rag.Postgres.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EFCore.Rag.Postgres.IntegrationTests/EFCore.Rag.Postgres.IntegrationTests.csproj" />
+    <Project Path="tests/EFCore.Rag.Postgres.Tests/EFCore.Rag.Postgres.Tests.csproj" />
+  </Folder>
+</Solution>

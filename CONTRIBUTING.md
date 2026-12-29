@@ -1,0 +1,16 @@
+# Contributing
+
+## Commands
+
+- Build: `dotnet build`
+- Unit tests: `dotnet test tests/EFCore.Rag.Postgres.Tests`
+- Integration tests (real PostgreSQL through Docker, synthetic data): `dotnet test tests/EFCore.Rag.Postgres.IntegrationTests`
+- Format: `dotnet format`
+
+## Pull requests
+
+A pull request changes at most 50 files, tests included.
+
+## Commits
+
+`<type>(<scope>): <description>`, lowercase, imperative, 72 characters or fewer. Types: feat, fix, docs, refactor, test, ci, build, chore, perf.
