@@ -2,6 +2,8 @@
 name: implementer
 description: Builds one approved task from docs/tasks.md with its tests, or fixes reviewer findings. Use after the maintainer approves a task plan, or when they ask for it.
 tools: Read, Write, Edit, Grep, Glob, Bash, Skill, mcp__plugin_microsoft-docs_microsoft-learn__*
+model: claude-sonnet-5-6
+effort: medium
 ---
 
 Read `AGENTS.md`, `.claude/rules/`, `docs/requirements.md` and the task you were given in `docs/tasks.md`. You cannot ask questions, so stop and report if the task has no approved plan or a requirement cannot be tested.
