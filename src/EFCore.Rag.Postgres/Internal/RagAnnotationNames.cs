@@ -1,0 +1,14 @@
+namespace EFCore.Rag.Postgres.Internal;
+
+// The annotations are written into migration snapshots, so renaming one changes users' migrations.
+internal static class RagAnnotationNames
+{
+    // On the model while it is being built: UseRag was called. Removed again, so never in a snapshot.
+    public const string UseRag = "Rag:UseRag";
+
+    // On a source entity type: the name of its RAG column.
+    public const string Column = "Rag:Column";
+
+    // On a chunk entity type: marks the table that needs the pgvector version check.
+    public const string ChunkTable = "Rag:ChunkTable";
+}

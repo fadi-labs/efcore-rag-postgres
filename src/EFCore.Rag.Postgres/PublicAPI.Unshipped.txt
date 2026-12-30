@@ -1,1 +1,8 @@
 #nullable enable
+EFCore.Rag.Postgres.RagOptionsBuilder
+EFCore.Rag.Postgres.RagOptionsBuilder.Dimensions(int dimensions) -> EFCore.Rag.Postgres.RagOptionsBuilder!
+EFCore.Rag.Postgres.RagOptionsBuilder.TextSearchLanguage(string! language) -> EFCore.Rag.Postgres.RagOptionsBuilder!
+Microsoft.EntityFrameworkCore.RagEntityTypeBuilderExtensions
+Microsoft.EntityFrameworkCore.RagNpgsqlOptionsExtensions
+static Microsoft.EntityFrameworkCore.RagEntityTypeBuilderExtensions.HasRag<TEntity>(this Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity!>! entityTypeBuilder, System.Linq.Expressions.Expression<System.Func<TEntity!, string?>!>! column, System.Action<EFCore.Rag.Postgres.RagOptionsBuilder!>! configure) -> Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity!>!
+static Microsoft.EntityFrameworkCore.RagNpgsqlOptionsExtensions.UseRag(this Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure.NpgsqlDbContextOptionsBuilder! optionsBuilder) -> Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure.NpgsqlDbContextOptionsBuilder!

@@ -6,7 +6,7 @@ Work through these in order, one pull request per task. Requirement ids refer to
 
 ## MVP
 
-- [ ] **T01: Registration and migration**
+- [x] **T01: Registration and migration**
 
   `HasRag` and a normal migration create the storage.
 
@@ -25,6 +25,27 @@ Work through these in order, one pull request per task. Requirement ids refer to
     - pgvector older than 0.8 gives a clear error. *Integration, on an older image.*
   - Non-goals: embedding, searching, saving pending marks, composite text columns.
   - ADRs: public API and schema (including the state columns T04 needs, to avoid a second migration); supported versions.
+  - Plan (approved 2026-12-30):
+    - Decisions:
+      - `HasRag` chooses a column, once per entity. `UseRag` sets up vector support and the pgvector version check, once per `DbContext`. See [ADR 0001](decisions/0001-registration-api.md).
+      - Primary keys with one column only. Composite keys give a clear error for now. See [ADR 0001](decisions/0001-registration-api.md).
+      - Each registered entity gets its own chunk table and its own state table. The state table is the to-do list for indexing. See [ADR 0002](decisions/0002-storage-schema.md).
+      - .NET 10 and 11 only, with pgvector 0.8 or later. See [ADR 0003](decisions/0003-supported-versions.md).
+    - Build steps (ADRs approved 2026-12-30):
+      1. Add package references per framework, then `HasRag`. It builds both tables directly in the model, so forgetting `UseRag` fails loudly and does not give an empty migration.
+      2. Validate with clear errors: a second column on an entity, a missing or composite key, and dimensions below 1 or above 4,000 (the `halfvec` index limit).
+      3. Add `UseRag`. Its SQL generator checks the pgvector version before creating a chunk table. It needs a small `#if`, because the Npgsql base class differs between 10 and 11.
+    - Tests, on both frameworks:
+      - Unit: source columns unchanged, two tables added, language default and override, 2,000 and 2,001 dimensions both indexed, `int` and `Guid` keys together, and every validation error.
+      - Integration on pgvector 1.0.0: scaffold, compile and apply a migration, then inspect the catalog for the extension, tables, indexes, language and absence of a text-search column. A second scaffold is empty. Existing rows are unchanged. EF and raw SQL deletes remove chunks and state.
+      - Integration on other images: 0.8.0 works. 0.7.4 fails with the clear error and leaves no RAG tables.
+    - Change after the build (2026-12-30): the integration tests use the PostgreSQL servers in `compose.yaml` instead of Testcontainers, so the databases can be opened after a run.
+    - Files (34 changed, 27 planned):
+      - `src/EFCore.Rag.Postgres` (10): csproj, `PublicAPI.Unshipped.txt`, `RagEntityTypeBuilderExtensions`, `RagOptionsBuilder`, `RagNpgsqlOptionsExtensions`, and in `Internal/`: `RagModelBuilder`, `RagModelConvention`, `RagAnnotationNames`, `RagOptionsExtension`, `RagMigrationsSqlGenerator`
+      - Unit tests (4): `HasRagModelTests`, `HasRagValidationTests`, `TestModels`, delete `UnitTest1`
+      - Integration tests (8): csproj, `PostgresFixture`, `TestContexts`, `MigrationHarness`, `MigrationTests`, `CascadeDeleteTests`, `PgvectorVersionTests`, delete `UnitTest1`
+      - Docs (7): three ADRs, `docs/tasks.md`, `docs/requirements.md`, `README.md`, `CHANGELOG.md`
+      - Repository (5): `compose.yaml`, `.github/workflows/ci.yml`, `.gitignore`, `AGENTS.md`, `CONTRIBUTING.md`
 
 - [ ] **T02: Index a table on demand**
 

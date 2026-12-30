@@ -1,0 +1,32 @@
+# PostgreSQL for the integration tests. The databases stay after a test run, so you can look at them.
+# Start: docker compose up -d --wait
+# Stop and delete all test databases: docker compose down -v
+name: efcore-rag-tests
+
+x-postgres: &postgres
+  environment:
+    POSTGRES_PASSWORD: postgres
+  healthcheck:
+    # Over TCP, because the server only listens on the socket while it initializes.
+    test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+    interval: 1s
+    timeout: 3s
+    retries: 60
+
+services:
+  postgres:
+    <<: *postgres
+    image: pgvector/pgvector:1.0.0-pg17
+    ports: ["127.0.0.1:54320:5432"]
+
+  # The oldest supported pgvector
+  postgres-minimum:
+    <<: *postgres
+    image: pgvector/pgvector:0.8.0-pg17
+    ports: ["127.0.0.1:54321:5432"]
+
+  # Too old: migrations must fail with a clear error
+  postgres-too-old:
+    <<: *postgres
+    image: pgvector/pgvector:0.7.4-pg17
+    ports: ["127.0.0.1:54322:5432"]

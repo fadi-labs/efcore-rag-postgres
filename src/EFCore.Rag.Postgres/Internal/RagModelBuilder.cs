@@ -1,0 +1,163 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+
+using Pgvector;
+
+namespace EFCore.Rag.Postgres.Internal;
+
+// Adds the tables of ADR 0002 to the model.
+internal static class RagModelBuilder
+{
+    // pgvector cannot index a vector column above 2,000 dimensions, or a halfvec column above 4,000.
+    private const int MaxVectorDimensions = 2000;
+    private const int MaxHalfVectorDimensions = 4000;
+
+    private const string SourceKey = "SourceKey";
+    private const string ChunkSuffix = "RagChunk";
+
+    public static void Add(IMutableEntityType source, string column, RagOptionsBuilder options)
+    {
+        var sourceName = source.ShortName();
+
+        // Without UseRag, the pgvector version check and RagModelConvention would be skipped silently.
+        if (source.Model.FindAnnotation(RagAnnotationNames.UseRag) is null)
+        {
+            throw new InvalidOperationException(
+                $"HasRag on entity '{sourceName}' needs UseRag. Call it inside UseNpgsql: "
+                + "UseNpgsql(connectionString, o => o.UseRag()). EF Core does not apply UseRag automatically with UseInternalServiceProvider, which is not supported.");
+        }
+
+        if (source.FindAnnotation(RagAnnotationNames.Column)?.Value is string existing)
+        {
+            throw new InvalidOperationException(
+                $"Entity '{sourceName}' already has the RAG column '{existing}'. An entity can have only one RAG column.");
+        }
+
+        if (source.FindProperty(column) is null)
+        {
+            throw new InvalidOperationException(
+                $"'{column}' on entity '{sourceName}' is not a mapped column, so it cannot be used for RAG.");
+        }
+
+        var key = source.FindPrimaryKey()
+            ?? throw new InvalidOperationException(
+                $"Entity '{sourceName}' has no primary key. RAG needs a primary key with one column, configured before HasRag.");
+
+        if (key.Properties.Count != 1)
+        {
+            throw new InvalidOperationException(
+                $"Entity '{sourceName}' has a composite primary key. RAG supports only a primary key with one column.");
+        }
+
+        var dimensions = options.VectorDimensions
+            ?? throw new InvalidOperationException(
+                $"RAG on entity '{sourceName}' needs the vector size. Set it with Dimensions.");
+
+        if (dimensions is < 1 or > MaxHalfVectorDimensions)
+        {
+            throw new InvalidOperationException(
+                $"RAG on entity '{sourceName}' has {dimensions} dimensions. The supported range is 1 to {MaxHalfVectorDimensions}.");
+        }
+
+        var model = source.Model;
+        var chunkName = sourceName + ChunkSuffix;
+        var stateName = StateName(source);
+
+        if (model.FindEntityType(chunkName) is not null || model.FindEntityType(stateName) is not null)
+        {
+            throw new InvalidOperationException(
+                $"Entity '{source.Name}' cannot be registered for RAG, because the model already has '{chunkName}' or '{stateName}'. "
+                + "Entities registered for RAG need different type names.");
+        }
+
+        PostgresExtension.GetOrAddPostgresExtension(model, null, "vector", null);
+
+        AddChunkTable(model, source, key, chunkName, dimensions, options.Language);
+        AddStateTable(model, source, key, stateName);
+
+        source.SetAnnotation(RagAnnotationNames.Column, column);
+    }
+
+    // The reverse of the chunk entity's name, for when the source entity is no longer in the model.
+    public static string SourceName(IReadOnlyEntityType chunk) => chunk.Name[..^ChunkSuffix.Length];
+
+    public static string StateName(IReadOnlyEntityType source) => source.ShortName() + "RagState";
+
+    private static void AddChunkTable(
+        IMutableModel model,
+        IMutableEntityType source,
+        IMutableKey sourceKey,
+        string name,
+        int dimensions,
+        string language)
+    {
+        var chunk = model.AddEntityType(name, typeof(Dictionary<string, object>));
+        chunk.SetTableName(name + "s");
+        chunk.SetAnnotation(RagAnnotationNames.ChunkTable, true);
+
+        var key = AddRequired(chunk, SourceKey, sourceKey.Properties[0].ClrType);
+        var modelName = AddRequired(chunk, "Model", typeof(string));
+        var position = chunk.AddIndexerProperty("Position", typeof(int));
+        var text = AddRequired(chunk, "Text", typeof(string));
+
+        var half = dimensions > MaxVectorDimensions;
+        var embedding = AddRequired(chunk, "Embedding", half ? typeof(HalfVector) : typeof(Vector));
+        embedding.SetColumnType($"{(half ? "halfvec" : "vector")}({dimensions})");
+
+        chunk.SetPrimaryKey([key, modelName, position]);
+        AddSourceForeignKey(chunk, key, source, sourceKey);
+
+        var vectorIndex = chunk.AddIndex(embedding);
+        vectorIndex.SetMethod("hnsw");
+        // An array, not a collection expression: "migrations add" cannot write the compiler's own list types.
+        vectorIndex.SetOperators(new[] { half ? "halfvec_cosine_ops" : "vector_cosine_ops" });
+
+        var textIndex = chunk.AddIndex(text);
+        textIndex.SetMethod("gin");
+        textIndex.SetTsVectorConfig(language);
+    }
+
+    private static void AddStateTable(
+        IMutableModel model,
+        IMutableEntityType source,
+        IMutableKey sourceKey,
+        string name)
+    {
+        var state = model.AddEntityType(name, typeof(Dictionary<string, object>));
+        state.SetTableName(name);
+
+        var key = AddRequired(state, SourceKey, sourceKey.Properties[0].ClrType);
+        var status = state.AddIndexerProperty("Status", typeof(int));
+        state.AddIndexerProperty("ContentHash", typeof(string));
+        state.AddIndexerProperty("Model", typeof(string));
+        state.AddIndexerProperty("Attempts", typeof(int));
+        var nextAttemptAt = state.AddIndexerProperty("NextAttemptAt", typeof(DateTimeOffset?));
+        state.AddIndexerProperty("LastError", typeof(string));
+        state.AddIndexerProperty("ClaimedUntil", typeof(DateTimeOffset?));
+        state.AddIndexerProperty("UpdatedAt", typeof(DateTimeOffset));
+
+        state.SetPrimaryKey([key]);
+        AddSourceForeignKey(state, key, source, sourceKey);
+        state.AddIndex([status, nextAttemptAt]);
+    }
+
+    private static IMutableProperty AddRequired(IMutableEntityType entityType, string name, Type type)
+    {
+        var property = entityType.AddIndexerProperty(name, type);
+        property.IsNullable = false;
+        return property;
+    }
+
+    // ON DELETE CASCADE, so that deletes made with raw SQL also remove the rows.
+    private static void AddSourceForeignKey(
+        IMutableEntityType entityType,
+        IMutableProperty property,
+        IMutableEntityType source,
+        IMutableKey sourceKey)
+    {
+        var foreignKey = entityType.AddForeignKey(property, sourceKey, source);
+        foreignKey.DeleteBehavior = DeleteBehavior.Cascade;
+    }
+}

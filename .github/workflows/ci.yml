@@ -22,6 +22,7 @@ jobs:
             11.0.x
       - run: dotnet build --configuration Release
       - run: dotnet format --verify-no-changes
+      - run: docker compose up -d --wait
       - run: dotnet test --configuration Release --no-build
       - run: dotnet pack --configuration Release --no-build
 
