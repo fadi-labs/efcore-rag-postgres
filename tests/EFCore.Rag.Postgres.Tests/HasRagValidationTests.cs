@@ -86,6 +86,20 @@ public class HasRagValidationTests
         Assert.Contains("Dimensions", error.Message);
     }
 
+    [Theory]
+    [InlineData(0, 0, "chunk size of 0")]
+    [InlineData(-1, 0, "chunk size of -1")]
+    [InlineData(10, -1, "chunk overlap of -1")]
+    [InlineData(10, 10, "chunk overlap of 10")]
+    [InlineData(64, 64, "chunk overlap of 64")]
+    public void Invalid_chunk_settings_are_an_error(int size, int overlap, string expected)
+    {
+        var error = BuildError(m => m.Entity<Product>()
+            .HasRag(p => p.Description, r => r.Dimensions(3).ChunkSize(size).ChunkOverlap(overlap)));
+
+        Assert.Contains(expected, error.Message);
+    }
+
     [Fact]
     public void An_unmapped_column_is_an_error()
     {
