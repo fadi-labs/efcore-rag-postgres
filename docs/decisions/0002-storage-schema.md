@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-30.
+Accepted, 2026-12-30. Amended 2026-12-30: the numbers of `Status`, and one vector size for indexing.
 
 ## Context
 
@@ -23,7 +23,7 @@ Each registered entity gets its own chunk table and its own state table. `Produc
 **State table: the to-do list for indexing**
 
 - One row per source row, with `SourceKey` as the primary key
-- `Status`: waiting, being processed, done or failed, stored as an integer. T04 defines the numbers, and nothing writes to the table before then
+- `Status`: waiting, being processed, done or failed, stored as an integer: 0 waiting, 1 being processed, 2 done, 3 failed. The indexer of [ADR 0004](0004-indexer-and-tokenizer.md) writes only 2
 - `ContentHash` and `Model`: what was last indexed, so unchanged text is not embedded again
 - `Attempts`, `NextAttemptAt`, `LastError`: retries and failures
 - `ClaimedUntil`: when work abandoned by a stopped worker can be picked up again
@@ -36,7 +36,7 @@ Each registered entity gets its own chunk table and its own state table. `Produc
 ## Consequences
 
 - Deleting a source row removes its chunks and state, including through raw SQL.
-- Entities can have different key types and vector sizes.
+- Entities can have different key types. Separate tables would also allow different vector sizes, and a migration accepts them, but indexing requires one size for all entities of a context for now ([ADR 0004](0004-indexer-and-tokenizer.md)).
 - Every registered entity adds two tables. One shared state table would mean fewer, but it could not have a foreign key, so deleted rows would need separate cleanup.
 - Chunks from two models can exist side by side, which leaves room for the later part of EMB-4.
 - The distance metric is fixed to cosine. Changing it means a new index.
