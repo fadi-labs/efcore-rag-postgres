@@ -486,3 +486,6 @@ $RECYCLE.BIN/
 
 # Personal Claude Code settings
 .claude/settings.local.json
+
+# Local question-and-answer notes
+/QA.md
