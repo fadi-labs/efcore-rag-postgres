@@ -9,6 +9,11 @@ internal static class RagAnnotationNames
     // On a source entity type: the name of its RAG column.
     public const string Column = "Rag:Column";
 
+    // On a source entity type: what indexing needs besides the column. They do not affect migrations.
+    public const string Dimensions = "Rag:Dimensions";
+    public const string ChunkSize = "Rag:ChunkSize";
+    public const string ChunkOverlap = "Rag:ChunkOverlap";
+
     // On a chunk entity type: marks the table that needs the pgvector version check.
     public const string ChunkTable = "Rag:ChunkTable";
 }

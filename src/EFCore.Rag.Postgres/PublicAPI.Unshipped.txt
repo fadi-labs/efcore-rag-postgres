@@ -6,3 +6,19 @@ Microsoft.EntityFrameworkCore.RagEntityTypeBuilderExtensions
 Microsoft.EntityFrameworkCore.RagNpgsqlOptionsExtensions
 static Microsoft.EntityFrameworkCore.RagEntityTypeBuilderExtensions.HasRag<TEntity>(this Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity!>! entityTypeBuilder, System.Linq.Expressions.Expression<System.Func<TEntity!, string?>!>! column, System.Action<EFCore.Rag.Postgres.RagOptionsBuilder!>! configure) -> Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity!>!
 static Microsoft.EntityFrameworkCore.RagNpgsqlOptionsExtensions.UseRag(this Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure.NpgsqlDbContextOptionsBuilder! optionsBuilder) -> Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure.NpgsqlDbContextOptionsBuilder!
+EFCore.Rag.Postgres.IRagIndexer
+EFCore.Rag.Postgres.IRagIndexer.IndexAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<EFCore.Rag.Postgres.RagIndexResult!>!
+EFCore.Rag.Postgres.IRagIndexer.IndexAsync<TEntity>(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<EFCore.Rag.Postgres.RagIndexResult!>!
+EFCore.Rag.Postgres.RagBuilder
+EFCore.Rag.Postgres.RagBuilder.UseEmbeddingGenerator(Microsoft.Extensions.AI.IEmbeddingGenerator<string!, Microsoft.Extensions.AI.Embedding<float>!>! embeddingGenerator, System.Action<EFCore.Rag.Postgres.RagEmbeddingOptions!>? configure = null) -> EFCore.Rag.Postgres.RagBuilder!
+EFCore.Rag.Postgres.RagEmbeddingOptions
+EFCore.Rag.Postgres.RagEmbeddingOptions.DocumentOptions(Microsoft.Extensions.AI.EmbeddingGenerationOptions! options) -> EFCore.Rag.Postgres.RagEmbeddingOptions!
+EFCore.Rag.Postgres.RagIndexResult
+EFCore.Rag.Postgres.RagIndexResult.Indexed.get -> int
+EFCore.Rag.Postgres.RagIndexResult.RagIndexResult(int indexed, int unchanged, int skipped) -> void
+EFCore.Rag.Postgres.RagIndexResult.Skipped.get -> int
+EFCore.Rag.Postgres.RagIndexResult.Unchanged.get -> int
+EFCore.Rag.Postgres.RagOptionsBuilder.ChunkOverlap(int tokens) -> EFCore.Rag.Postgres.RagOptionsBuilder!
+EFCore.Rag.Postgres.RagOptionsBuilder.ChunkSize(int tokens) -> EFCore.Rag.Postgres.RagOptionsBuilder!
+Microsoft.Extensions.DependencyInjection.RagServiceCollectionExtensions
+static Microsoft.Extensions.DependencyInjection.RagServiceCollectionExtensions.AddEFCoreRag<TContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> EFCore.Rag.Postgres.RagBuilder!
