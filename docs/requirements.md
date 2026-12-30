@@ -47,20 +47,23 @@ The agent never receives a connection string and never writes SQL. The retriever
 
 ### Developer experience
 
-The column is registered with one call in the EF model. A second call at startup is unavoidable, because the application has to say which embedding model to use. The repository is `efcore-rag-postgres`, the main package is `EFCore.Rag.Postgres`, and the API below is a proposal.
+The column is registered with one call in the EF model. `UseRag` in the database setup adds vector support and the pgvector version check. A call at startup is also unavoidable, because the application has to say which embedding model to use. The repository is `efcore-rag-postgres`, the main package is `EFCore.Rag.Postgres`, and the API below is a proposal.
 
 ```csharp
 // 1. DbContext.OnModelCreating: mark the column
 modelBuilder.Entity<Product>()
     .HasRag(p => p.Description, rag => rag.Dimensions(1536));
 
-// 2. Program.cs: choose the model
+// 2. Where the DbContext is configured: vector support and the pgvector version check
+options.UseNpgsql(connectionString, o => o.UseRag());
+
+// 3. Program.cs: choose the model
 builder.Services.AddEFCoreRag<ShopDbContext>()
     .UseEmbeddingGenerator(embeddingGenerator);
 
-// 3. dotnet ef migrations add AddProductRag
+// 4. dotnet ef migrations add AddProductRag
 
-// 4. Search
+// 5. Search
 var hits = await retriever.SearchAsync<Product>("waterproof hiking boots");
 ```
 
@@ -287,7 +290,7 @@ The MVP prepares for this by returning scores and source keys, describing each e
 
 ### Open decisions
 
-- [ ] Support .NET 10 and 11 only, or also the out-of-support .NET 8 and 9?
+- [x] Support .NET 10 and 11 only, or also the out-of-support .NET 8 and 9? Settled: .NET 10 and 11 only, see [ADR 0003](decisions/0003-supported-versions.md).
 - [ ] Which open source license, and at which release does the repository become public?
 - [ ] Which provider should the sample and live evals use by default?
 

@@ -40,11 +40,12 @@ Work through these in order, one pull request per task. Requirement ids refer to
       - Integration on pgvector 1.0.0: scaffold, compile and apply a migration, then inspect the catalog for the extension, tables, indexes, language and absence of a text-search column. A second scaffold is empty. Existing rows are unchanged. EF and raw SQL deletes remove chunks and state.
       - Integration on other images: 0.8.0 works. 0.7.4 fails with the clear error and leaves no RAG tables.
     - Change after the build (2026-12-30): the integration tests use the PostgreSQL servers in `compose.yaml` instead of Testcontainers, so the databases can be opened after a run.
-    - Files (27 planned):
-      - `src/EFCore.Rag.Postgres` (9): csproj, `PublicAPI.Unshipped.txt`, `RagEntityTypeBuilderExtensions`, `RagOptionsBuilder`, `RagNpgsqlOptionsExtensions`, and in `Internal/`: `RagModelBuilder`, `RagAnnotationNames`, `RagOptionsExtension`, `RagMigrationsSqlGenerator`
-      - Unit tests (4): csproj, `HasRagModelTests`, `HasRagValidationTests`, delete `UnitTest1`
+    - Files (34 changed, 27 planned):
+      - `src/EFCore.Rag.Postgres` (10): csproj, `PublicAPI.Unshipped.txt`, `RagEntityTypeBuilderExtensions`, `RagOptionsBuilder`, `RagNpgsqlOptionsExtensions`, and in `Internal/`: `RagModelBuilder`, `RagModelConvention`, `RagAnnotationNames`, `RagOptionsExtension`, `RagMigrationsSqlGenerator`
+      - Unit tests (4): `HasRagModelTests`, `HasRagValidationTests`, `TestModels`, delete `UnitTest1`
       - Integration tests (8): csproj, `PostgresFixture`, `TestContexts`, `MigrationHarness`, `MigrationTests`, `CascadeDeleteTests`, `PgvectorVersionTests`, delete `UnitTest1`
-      - Docs (6): three ADRs, `docs/tasks.md`, `README.md`, `CHANGELOG.md`
+      - Docs (7): three ADRs, `docs/tasks.md`, `docs/requirements.md`, `README.md`, `CHANGELOG.md`
+      - Repository (5): `compose.yaml`, `.github/workflows/ci.yml`, `.gitignore`, `AGENTS.md`, `CONTRIBUTING.md`
 
 - [ ] **T02: Index a table on demand**
 
