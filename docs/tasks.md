@@ -1,0 +1,211 @@
+# Tasks
+
+Work through these in order, one pull request per task. Requirement ids refer to [requirements.md](requirements.md), and the workflow is in [workflow.md](workflow.md).
+
+"Unit" means fake models and no database. "Integration" means real PostgreSQL through Docker. All tests run on .NET 10 with EF Core 10 and on .NET 11 with EF Core 11.
+
+## MVP
+
+- [ ] **T01: Registration and migration**
+
+  `HasRag` and a normal migration create the storage.
+
+  - Requirements: REG-1, REG-2, REG-3, REG-5, REG-6, RET-5 (version minimum)
+  - Depends on: none
+  - Estimated files: 24
+  - Acceptance criteria:
+    - One `HasRag` call adds a chunk table and a state table, and the source table's columns are unchanged. *Unit: compare the model before and after.*
+    - `migrations add` generates code that compiles and creates the pgvector extension, both tables, the HNSW index and the full-text index, with no extra text-search column. *Integration: scaffold, compile, apply, inspect the catalog.*
+    - The full-text index language is a `HasRag` option that defaults to `english`. *Unit and integration.*
+    - A second `migrations add` with no model change is empty. *Integration.*
+    - The migration applies to a database that already has rows, and they are unchanged. *Integration.*
+    - Deleting a source row deletes its chunks and state, including through raw SQL. *Integration.*
+    - 2,000 dimensions uses `vector`, 2,001 uses `halfvec`, and both get an index. *Unit and integration.*
+    - Two entities with different key types can be registered. A second column on one entity gives a clear error. *Unit and integration.*
+    - pgvector older than 0.8 gives a clear error. *Integration, on an older image.*
+  - Non-goals: embedding, searching, saving pending marks, composite text columns.
+  - ADRs: public API and schema (including the state columns T04 needs, to avoid a second migration); supported versions.
+
+- [ ] **T02: Index a table on demand**
+
+  One `IRagIndexer` call chunks and embeds a table.
+
+  - Requirements: CHK-1, CHK-2, CHK-4, CHK-5, EMB-1, EMB-3 (documents), EMB-4 (stale marking), REG-4, IDX-6
+  - Depends on: T01
+  - Estimated files: 28
+  - Acceptance criteria:
+    - Short text stays whole. Long text splits at paragraphs, then sentences, within the token limit and with overlap. Size and overlap are configurable and default to 512 and 64. *Unit.*
+    - `IRagIndexer` runs from a plain console-style host and stores position, text, vector and model for every row, across all tenants. *Integration.*
+    - Unchanged rows are not embedded again. Changed text, chunk settings or model causes re-indexing. *Integration: count fake model calls.*
+    - Chunks are replaced atomically, and text that changes during embedding is not marked as current. *Integration.*
+    - A wrong vector size stops startup with a message naming both sizes. *Unit.*
+    - Document options reach the generator. *Unit.*
+    - The core references no provider SDK or DataIngestion package. *Unit: check references.*
+  - Non-goals: hosted worker, retries, several instances, custom chunkers.
+  - ADR: indexer and registration API, tokenizer choice.
+
+- [ ] **T03: Tenant-safe vector search**
+
+  Search returns ranked chunks and respects the application's query filters.
+
+  - Requirements: RET-1, RET-2, RET-3, RET-5, EMB-3 (queries), EMB-4 (query side)
+  - Depends on: T02
+  - Estimated files: 18
+  - Acceptance criteria:
+    - Returns chunk text, source key, score and citation details, best first. *Integration, with known vectors.*
+    - Result count and minimum score are respected. *Integration.*
+    - With two tenants and soft delete, no foreign or deleted row is returned, even if it is the closest match. *Integration.*
+    - A LINQ filter on the source entity narrows results and cannot widen them. *Integration.*
+    - A selective filter on a large table still returns the requested count, using the HNSW index and iterative scans. *Integration: check results and query plan.*
+    - Chunks from another model are never compared. *Integration.*
+    - Query options reach the generator. *Unit.*
+    - The documentation says that results are incomplete after a model change until re-indexing finishes. *Reviewer check.*
+  - Non-goals: hybrid search, reranking, fuzzy search.
+  - ADR: retriever API, score definition.
+
+- [ ] **T04: Background worker and sweep**
+
+  A background worker fills existing rows.
+
+  - Requirements: IDX-2, IDX-3, IDX-4, IDX-5, OPS-4
+  - Depends on: T02 (the OPS-4 search test also needs T03)
+  - Estimated files: 24
+  - Acceptance criteria:
+    - Starting the application populates existing rows. The sweep also catches raw SQL and `ExecuteUpdate` changes. *Integration.*
+    - The sweep interval is configurable and can be turned off. *Unit, with a fake clock.*
+    - Batch size, concurrency and rate limit are respected. *Unit, with a fake clock.*
+    - Two workers never process the same row twice, using `FOR UPDATE SKIP LOCKED`. *Integration.*
+    - Work abandoned by a stopped worker resumes. *Integration.*
+    - Failures back off, then stay failed with the error. One bad row does not block others. *Unit and integration.*
+    - Search returns the existing chunks while re-indexing changed text. *Integration.*
+  - Non-goals: dry run, health check, database trigger.
+  - ADR: worker options and claiming method.
+
+- [ ] **T05: Mark rows on save**
+
+  Saved rows become searchable automatically.
+
+  - Requirements: IDX-1
+  - Depends on: T04
+  - Estimated files: 10
+  - Acceptance criteria:
+    - Insert and update mark the row pending in the same transaction, and rollback removes both. *Integration.*
+    - Works with database-generated keys, and with sync and async saves. *Integration.*
+    - Changing an unrelated column does not mark the row. *Integration.*
+    - Saving makes no embedding call. *Integration: count fake model calls.*
+    - A saved row becomes searchable without a sweep. *Integration, sweep off.*
+  - Non-goals: detecting raw SQL on save, since T04's sweep covers it.
+  - ADR: only if the public API changes.
+
+- [ ] **T06: In-process agent tool**
+
+  An agent can search through an in-process tool.
+
+  - Requirements: AGT-1, AGT-2, AGT-4, AGT-5
+  - Depends on: T03
+  - Estimated files: 14
+  - Acceptance criteria:
+    - The schema exposes only query, count and developer-allowed filters. *Unit: check the JSON schema.*
+    - Counts above the hard limit are capped. *Unit.*
+    - Tenant or user values added to the arguments have no effect. *Integration, two tenants.*
+    - Two concurrent requests from different tenants each see only their own rows. *Integration.*
+    - Name and description are configurable per entity. *Unit.*
+    - Results are marked as data and carry citations. Text that imitates the marker cannot break out of it. *Unit.*
+  - Non-goals: MCP, agentic loop, write tools.
+  - ADR: tool API and result format.
+
+- [ ] **T07: Telemetry and privacy**
+
+  Operators can see how search and indexing behave, without exposing text.
+
+  - Requirements: OPS-1, OPS-3
+  - Depends on: T03, T04
+  - Estimated files: 15
+  - Acceptance criteria:
+    - Metrics cover search latency, result counts, tokens, pending rows and failures. *Unit and integration, with in-memory listeners.*
+    - Row text, chunk text and questions are absent from logs, traces and metrics by default. *Integration: search all output for a marker string.*
+    - The redaction hook runs before embedding, and the original value reaches neither the provider nor the chunk table. *Integration.*
+    - The documentation shows which columns are sent to which provider. *Reviewer check.*
+  - Non-goals: health check, dashboards.
+  - ADR: redaction hook and metric names.
+
+- [ ] **T08: Sample shop and chat agent**
+
+  A sample shop has a chat agent that cites its sources.
+
+  - Requirements: EMB-2 and the "Sample application" section
+  - Depends on: T05, T06
+  - Estimated files: 30. If planning goes over that, the context provider example moves to its own task.
+  - Hosted provider: Microsoft Foundry (decided 2026-12-30). Its SDK is referenced by the sample only, never by the core package.
+  - Acceptance criteria:
+    - The shop has its own first migration. RAG arrives in a second one that leaves shop columns unchanged. *Integration.*
+    - The agent answers with citations to real rows. *Integration, scripted chat model.*
+    - Two tenants asking the same question get only their own products. *Integration.*
+    - Chat and embedding models are configured separately, and a setting switches between Microsoft Foundry and Ollama. *Unit.*
+    - One command starts PostgreSQL with pgvector. *CI step.*
+    - The sample shows an Agent Framework context provider. *Builds in CI.*
+  - Non-goals: user interface, chat history, MCP example.
+
+- [ ] **T09: Retrieval quality gate**
+
+  A pull request that makes retrieval worse fails.
+
+  - Requirements: EVL-1, EVL-2 (embeddings), EVL-3, EVL-4
+  - Depends on: T08
+  - Estimated files: 28
+  - Needs from the maintainer: a review of the dataset's grades, and an API key to record.
+  - Acceptance criteria:
+    - NDCG, recall and unlabelled results match hand-calculated values. *Unit.*
+    - The dataset has about 50 versioned questions with graded row keys and expected answers, some unanswerable. Every key exists in the sample data. *Unit: validate the dataset.*
+    - Embeddings are recorded to a few files. *Unit.*
+    - Replay fails on a missing recording and cannot reach a live model. *Unit.*
+    - A drop beyond the agreed margin fails the pull request, and one within it passes. *Unit, plus the CI run.*
+  - Non-goals: LLM judges.
+  - ADR: `EFCore.Rag.Evaluation` API.
+
+- [ ] **T10: Recorded answer evals**
+
+  Pull requests show answer-quality scores without calling a model.
+
+  - Requirements: EVL-2 (chat and judge), EVL-7
+  - Depends on: T09
+  - Estimated files: 18
+  - Needs from the maintainer: an API key to record.
+  - Acceptance criteria:
+    - Retrieval, Groundedness, Relevance, Coherence and Response Completeness run from recordings on pull requests. *CI, no model secrets.*
+    - Changing the prompt or retrieved chunks fails until re-recorded. *Unit.*
+    - Answer scores have a stored baseline, with changes visible in the diff. *Unit: baseline matches replay.*
+    - The HTML report is a CI artifact, even when evals fail. *CI run.*
+  - Non-goals: blocking on answer scores, Indirect Attack, agent evals.
+
+- [ ] **T11: Live evals**
+
+  The maintainer can measure quality with current models on demand.
+
+  - Requirements: EVL-5, EVL-6, EVL-7 (live runs)
+  - Depends on: T10
+  - Estimated files: 8
+  - Acceptance criteria:
+    - Manual trigger only, using CI secrets. Pull requests from forks cannot start it. *Reviewer check of the workflow.*
+    - The judge model is pinned, each question repeats, and mean and spread are reported. *Unit.*
+    - The run stops at its spending limit. *Unit, fake costs.*
+    - A low score reports a trend and does not block. *Unit.*
+    - The HTML report is a CI artifact. *CI run.*
+  - Non-goals: release gate, production sampling.
+
+- [ ] **T12: Publish to NuGet from CI**
+
+  The maintainer can publish the MVP preview packages from CI.
+
+  - Requirements: none. It covers rule 8 in `AGENTS.md` and the publishing gap named in `workflow.md`.
+  - Depends on: T07, T09 (both published packages exist). Do it last, after T11.
+  - Estimated files: 8
+  - Needs from the maintainer: a NuGet.org account with publishing set up for this repository.
+  - Acceptance criteria:
+    - Publishing runs only from a version tag, as the `release` skill expects, never from a pull request or an ordinary push. *Reviewer check of the workflow.*
+    - Build, format check and all tests must pass before anything is published. *Reviewer check of the workflow.*
+    - A mismatch between the release version and the package version stops the run. *CI dry run.*
+    - `EFCore.Rag.Postgres` and `EFCore.Rag.Evaluation` are packed with license, readme, repository link and XML docs. The sample and tests are not packed. *CI: inspect the packages.*
+    - A dry run does everything except the upload. *CI run.*
+    - A packed package installs and builds in an empty .NET 10 and .NET 11 project. *CI step.*
+  - Non-goals: publishing the first version, a stable 1.0 release, the MCP package.
