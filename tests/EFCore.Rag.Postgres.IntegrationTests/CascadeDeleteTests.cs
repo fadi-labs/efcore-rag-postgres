@@ -78,6 +78,37 @@ public class CascadeDeleteTests(PostgresFixture postgres)
         Assert.Empty(await Sql.QueryAsync(database, "SELECT \"SourceKey\" FROM sales.\"ProductRagState\""));
     }
 
+    [Fact]
+    public async Task Cascade_is_kept_when_the_application_restricts_all_foreign_keys()
+    {
+        var database = await postgres.CreateDatabaseAsync();
+        var assembly = await MigrationHarness.MigrateNewDatabaseAsync(database, restrictForeignKeys: true);
+        var product = new Product { TenantId = 1, Description = "Tent" };
+        await using var context = new ShopContext(database, migrations: assembly, restrictForeignKeys: true);
+        context.Add(product);
+        await context.SaveChangesAsync();
+        await AddChunksAndStateAsync(database, "Product", product.Id.ToString(), "array_fill(0.1, ARRAY[2000])::vector");
+
+        await Sql.ExecuteAsync(database, "DELETE FROM \"Products\"");
+
+        Assert.Empty(await Sql.QueryAsync(database, "SELECT \"SourceKey\" FROM \"ProductRagChunks\""));
+        Assert.Empty(await Sql.QueryAsync(database, "SELECT \"SourceKey\" FROM \"ProductRagState\""));
+        Assert.False(context.Database.HasPendingModelChanges());
+    }
+
+    [Fact]
+    public async Task A_second_migration_is_empty_when_the_application_restricts_all_foreign_keys()
+    {
+        var database = await postgres.CreateDatabaseAsync();
+        var assembly = await MigrationHarness.MigrateNewDatabaseAsync(database, restrictForeignKeys: true);
+        using var context = new ShopContext(database, migrations: assembly, restrictForeignKeys: true);
+
+        var second = MigrationHarness.Scaffold(context, "A3Nothing");
+
+        // An empty Up and Down have no operation calls.
+        Assert.DoesNotContain("migrationBuilder.", second.MigrationCode);
+    }
+
     private static Task AddChunksAndStateAsync(
         string database, string entity, string key, string embedding, string schema = "public")
         => Sql.ExecuteAsync(

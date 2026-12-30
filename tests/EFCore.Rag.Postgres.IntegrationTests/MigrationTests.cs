@@ -105,6 +105,9 @@ public class MigrationTests(PostgresFixture postgres)
             first = MigrationHarness.Scaffold(context, MigrationHarness.AddRag);
         }
 
+        // The mark that UseRag leaves for HasRag is not part of the migration.
+        Assert.DoesNotContain("Rag:UseRag", first.MetadataCode + first.SnapshotCode);
+
         var firstAssembly = MigrationHarness.Compile(first);
         ScaffoldedMigration second;
         using (var context = new ShopContext(database, migrations: firstAssembly))
@@ -270,6 +273,31 @@ public class MigrationTests(PostgresFixture postgres)
 
         Assert.Empty(migration.UpOperations);
         Assert.Empty(migration.DownOperations);
+    }
+
+    [Fact]
+    public async Task Migrations_add_fails_without_UseRag_even_with_UseVector()
+    {
+        var database = await postgres.CreateDatabaseAsync(PostgresFixture.TooOld);
+        using var context = new ShopContext(database, productsInSales: true, vectorWithoutRag: true);
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => MigrationHarness.Scaffold(context, MigrationHarness.AddRag));
+
+        Assert.Contains("needs UseRag", error.Message);
+    }
+
+    [Fact]
+    public async Task Migrations_add_fails_for_a_second_rag_column_on_an_entity()
+    {
+        var database = await postgres.CreateDatabaseAsync();
+        using var context = new TwoColumnContext(database);
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => MigrationHarness.Scaffold(context, MigrationHarness.AddRag));
+
+        Assert.Contains("'Manual' already has the RAG column 'Title'", error.Message);
+        Assert.Contains("only one RAG column", error.Message);
     }
 
     private static async Task AssertChunkIndexesAsync(string database, string table, string operators, string language)

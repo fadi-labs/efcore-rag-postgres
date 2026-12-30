@@ -22,3 +22,5 @@ Then run `dotnet ef migrations add AddProductRag`. The migration creates the pgv
 - `Dimensions` is required, from 1 to 4,000. Above 2,000 the column is `halfvec`.
 - `TextSearchLanguage` sets the language of the full-text index. It defaults to `english`.
 - An entity has one RAG column and needs a primary key with one column.
+- `HasRag` fails without `UseRag`, also when you call `UseVector()` yourself. EF Core does not apply `UseRag` automatically with `UseInternalServiceProvider`, so that setup is not supported.
+- The entity's rows must be in a table, so that deleting a row also deletes its chunks. A view, a SQL query or no table is an error. TPH and TPT work. With TPC, only a type without derived types works.

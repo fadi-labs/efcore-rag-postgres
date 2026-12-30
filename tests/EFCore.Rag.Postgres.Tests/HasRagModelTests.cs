@@ -254,16 +254,51 @@ public class HasRagModelTests
         Assert.DoesNotContain("CREATE TABLE", script[check..create]);
     }
 
+    // A common loop at the end of OnModelCreating. Deleted source rows must still take their chunks with them.
     [Fact]
-    public void Without_UseRag_the_model_fails_instead_of_leaving_the_tables_out()
+    public void Rag_foreign_keys_stay_cascading_when_the_application_restricts_all_foreign_keys()
+    {
+        using var context = new ModelContext(m =>
+        {
+            m.Entity<Product>().HasRag(p => p.Description, r => r.Dimensions(3));
+            m.Entity<Review>().HasOne<Product>().WithMany().HasForeignKey(r => r.ProductId);
+
+            foreach (var foreignKey in m.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
+            {
+                foreignKey.DeleteBehavior = DeleteBehavior.Restrict;
+            }
+        });
+
+        AssertCascadesFromSource(Chunk(context, "Product"), nameof(Product));
+        AssertCascadesFromSource(DesignModel(context).FindEntityType("ProductRagState")!, nameof(Product));
+        var reviewForeignKey = Assert.Single(DesignModel(context).FindEntityType(typeof(Review))!.GetForeignKeys());
+        Assert.Equal(DeleteBehavior.Restrict, reviewForeignKey.DeleteBehavior);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Without_UseRag_building_the_model_fails_and_names_the_call(bool useVector)
     {
         using var context = new ModelContext(
             m => m.Entity<Product>().HasRag(p => p.Description, r => r.Dimensions(3)),
-            useRag: false);
+            useRag: false,
+            useVector);
 
-        var error = Assert.Throws<InvalidOperationException>(() => context.Model);
+        // The design-time model is the one "migrations add" builds.
+        var error = Assert.Throws<InvalidOperationException>(() => context.GetService<IDesignTimeModel>().Model);
 
-        Assert.Contains("Embedding", error.Message);
+        Assert.Contains("HasRag on entity 'Product' needs UseRag", error.Message);
+        Assert.Contains("o.UseRag()", error.Message);
+        Assert.Contains("UseNpgsql", error.Message);
+    }
+
+    [Fact]
+    public void The_UseRag_mark_does_not_stay_in_the_model()
+    {
+        using var context = new ModelContext(m => m.Entity<Product>().HasRag(p => p.Description, r => r.Dimensions(3)));
+
+        Assert.DoesNotContain(DesignModel(context).GetAnnotations(), a => a.Name == "Rag:UseRag");
     }
 
     private static List<int> Positions(string text, string value)

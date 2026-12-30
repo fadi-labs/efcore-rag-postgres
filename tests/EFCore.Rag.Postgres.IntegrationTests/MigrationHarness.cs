@@ -69,17 +69,22 @@ internal static class MigrationHarness
     // Adds RAG to a new application and applies the migration, as a user would.
     public static async Task<Assembly> MigrateNewDatabaseAsync(
         string connectionString,
-        bool productsInSales = false)
+        bool productsInSales = false,
+        bool restrictForeignKeys = false)
     {
         ScaffoldedMigration scaffolded;
-        using (var context = new ShopContext(connectionString, productsInSales: productsInSales))
+        using (var context = new ShopContext(
+            connectionString, productsInSales: productsInSales, restrictForeignKeys: restrictForeignKeys))
         {
             scaffolded = Scaffold(context, AddRag);
         }
 
         var assembly = Compile(scaffolded);
         await using var migrated = new ShopContext(
-            connectionString, migrations: assembly, productsInSales: productsInSales);
+            connectionString,
+            migrations: assembly,
+            productsInSales: productsInSales,
+            restrictForeignKeys: restrictForeignKeys);
         await migrated.Database.MigrateAsync();
 
         return assembly;

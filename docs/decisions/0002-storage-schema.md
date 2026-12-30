@@ -31,7 +31,7 @@ Each registered entity gets its own chunk table and its own state table. `Produc
 - Index on `Status`, `NextAttemptAt`
 - No state row means "not indexed yet", so the migration does not fill the table for existing rows
 
-`SourceKey` has the type of the source key. In both tables it is a foreign key to the source table with `ON DELETE CASCADE`.
+`SourceKey` has the type of the source key. In both tables it is a foreign key to the source table with `ON DELETE CASCADE`. The cascade is always kept, whatever delete behaviour the application sets.
 
 ## Consequences
 

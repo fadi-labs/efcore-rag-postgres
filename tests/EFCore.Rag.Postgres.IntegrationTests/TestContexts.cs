@@ -22,13 +22,39 @@ public class Article
     public string Body { get; set; } = "";
 }
 
+// Registers two columns of one entity, which is an error.
+public class TwoColumnContext(string connectionString) : DbContext
+{
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        => optionsBuilder
+            .UseNpgsql(connectionString, npgsql => npgsql.UseRag())
+            .EnableServiceProviderCaching(false);
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Manual>().HasRag(m => m.Title, rag => rag.Dimensions(3));
+        modelBuilder.Entity<Manual>().HasRag(m => m.Body, rag => rag.Dimensions(3));
+    }
+}
+
+public class Manual
+{
+    public int Id { get; set; }
+
+    public string Title { get; set; } = "";
+
+    public string Body { get; set; } = "";
+}
+
 // The same context before and after the application adds RAG. Migrations belong to a context type,
 // so both states must be one class.
 public class ShopContext(
     string connectionString,
     bool withRag = true,
     Assembly? migrations = null,
-    bool productsInSales = false) : DbContext
+    bool productsInSales = false,
+    bool vectorWithoutRag = false,
+    bool restrictForeignKeys = false) : DbContext
 {
     public DbSet<Product> Products => Set<Product>();
 
@@ -40,7 +66,14 @@ public class ShopContext(
             {
                 if (withRag)
                 {
-                    npgsql.UseRag();
+                    if (vectorWithoutRag)
+                    {
+                        npgsql.UseVector();
+                    }
+                    else
+                    {
+                        npgsql.UseRag();
+                    }
                 }
 
                 if (migrations is not null)
@@ -67,6 +100,14 @@ public class ShopContext(
         if (productsInSales)
         {
             modelBuilder.Entity<Product>().ToTable("Products", "sales");
+        }
+
+        if (restrictForeignKeys)
+        {
+            foreach (var foreignKey in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
+            {
+                foreignKey.DeleteBehavior = DeleteBehavior.Restrict;
+            }
         }
     }
 }

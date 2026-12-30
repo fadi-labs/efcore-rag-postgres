@@ -15,10 +15,19 @@ internal static class RagModelBuilder
     private const int MaxHalfVectorDimensions = 4000;
 
     private const string SourceKey = "SourceKey";
+    private const string ChunkSuffix = "RagChunk";
 
     public static void Add(IMutableEntityType source, string column, RagOptionsBuilder options)
     {
         var sourceName = source.ShortName();
+
+        // Without UseRag, the pgvector version check and RagModelConvention would be skipped silently.
+        if (source.Model.FindAnnotation(RagAnnotationNames.UseRag) is null)
+        {
+            throw new InvalidOperationException(
+                $"HasRag on entity '{sourceName}' needs UseRag. Call it inside UseNpgsql: "
+                + "UseNpgsql(connectionString, o => o.UseRag()). EF Core does not apply UseRag automatically with UseInternalServiceProvider, which is not supported.");
+        }
 
         if (source.FindAnnotation(RagAnnotationNames.Column)?.Value is string existing)
         {
@@ -53,7 +62,7 @@ internal static class RagModelBuilder
         }
 
         var model = source.Model;
-        var chunkName = sourceName + "RagChunk";
+        var chunkName = sourceName + ChunkSuffix;
         var stateName = StateName(source);
 
         if (model.FindEntityType(chunkName) is not null || model.FindEntityType(stateName) is not null)
@@ -70,6 +79,9 @@ internal static class RagModelBuilder
 
         source.SetAnnotation(RagAnnotationNames.Column, column);
     }
+
+    // The reverse of the chunk entity's name, for when the source entity is no longer in the model.
+    public static string SourceName(IReadOnlyEntityType chunk) => chunk.Name[..^ChunkSuffix.Length];
 
     public static string StateName(IReadOnlyEntityType source) => source.ShortName() + "RagState";
 

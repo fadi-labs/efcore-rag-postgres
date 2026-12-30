@@ -130,6 +130,159 @@ public class HasRagValidationTests
         Assert.Throws<ArgumentException>(() => context.Model);
     }
 
+    // TPC creates no table that holds every row of a type with derived types, so EF leaves the foreign key out.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_tpc_base_type_is_an_error(bool strategySetAfterHasRag)
+    {
+        var error = BuildError(m =>
+        {
+            m.Entity<Book>();
+            if (!strategySetAfterHasRag)
+            {
+                m.Entity<Item>().UseTpcMappingStrategy();
+            }
+
+            m.Entity<Item>().HasRag(i => i.Summary, r => r.Dimensions(3));
+
+            if (strategySetAfterHasRag)
+            {
+                m.Entity<Item>().UseTpcMappingStrategy();
+            }
+        });
+
+        AssertTpcError(error, "Item");
+    }
+
+    [Fact]
+    public void A_derived_tpc_type_with_its_own_derived_types_is_an_error()
+    {
+        var error = BuildError(m =>
+        {
+            m.Entity<Item>().UseTpcMappingStrategy();
+            m.Entity<Manual>();
+            m.Entity<Book>().HasRag(b => b.Summary, r => r.Dimensions(3));
+        });
+
+        AssertTpcError(error, "Book");
+    }
+
+    [Fact]
+    public void An_abstract_tpc_base_type_is_an_error()
+    {
+        var error = BuildError(m =>
+        {
+            m.Entity<Vehicle>().UseTpcMappingStrategy();
+            m.Entity<Bike>();
+            m.Entity<Vehicle>().HasRag(v => v.Summary, r => r.Dimensions(3));
+        });
+
+        AssertTpcError(error, "Vehicle");
+    }
+
+    [Fact]
+    public void A_tpc_type_without_derived_types_has_a_foreign_key_to_its_table()
+    {
+        var script = Script(m =>
+        {
+            m.Entity<Item>().UseTpcMappingStrategy();
+            m.Entity<Book>();
+            m.Entity<Manual>().HasRag(x => x.Summary, r => r.Dimensions(3));
+        });
+
+        AssertForeignKeys(script, "Manual", references: "Manual");
+    }
+
+    [Theory]
+    [InlineData("TPH", "Item")]
+    [InlineData("TPH", "Item", "Book")]
+    [InlineData("TPH", "Item", "Manual")]
+    [InlineData("TPT", "Item")]
+    [InlineData("TPT", "Book", "Book")]
+    [InlineData("TPT", "Manual", "Manual")]
+    public void Tph_and_tpt_types_have_a_foreign_key(string strategy, string table, string registered = "Item")
+    {
+        var script = Script(m =>
+        {
+            m.Entity<Item>();
+            m.Entity<Book>();
+            m.Entity<Manual>();
+            _ = registered switch
+            {
+                "Book" => m.Entity<Book>().HasRag(b => b.Summary, r => r.Dimensions(3)).Metadata,
+                "Manual" => m.Entity<Manual>().HasRag(x => x.Summary, r => r.Dimensions(3)).Metadata,
+                _ => (object)m.Entity<Item>().HasRag(i => i.Summary, r => r.Dimensions(3)).Metadata,
+            };
+            if (strategy == "TPT")
+            {
+                m.Entity<Item>().UseTptMappingStrategy();
+            }
+        });
+
+        AssertForeignKeys(script, registered, references: table);
+    }
+
+    [Theory]
+    [InlineData("view")]
+    [InlineData("query")]
+    [InlineData("none")]
+    public void An_entity_without_a_table_is_an_error(string mappedTo)
+    {
+        var error = BuildError(m =>
+        {
+            m.Entity<Product>().HasRag(p => p.Description, r => r.Dimensions(3));
+
+            // After HasRag, so that the check cannot rely on what HasRag saw.
+            _ = mappedTo switch
+            {
+                "view" => m.Entity<Product>().ToView("ProductView"),
+                "query" => m.Entity<Product>().ToSqlQuery("SELECT 1"),
+                _ => m.Entity<Product>().ToTable((string?)null),
+            };
+        });
+
+        Assert.Contains("'Product' is not mapped to a table", error.Message);
+    }
+
+    [Fact]
+    public void An_entity_removed_from_the_model_after_HasRag_is_an_error()
+    {
+        var error = BuildError(m =>
+        {
+            m.Entity<Product>().HasRag(p => p.Description, r => r.Dimensions(3));
+            m.Ignore<Product>();
+        });
+
+        Assert.Contains("'Product'", error.Message);
+        Assert.Contains("removed from the model after HasRag", error.Message);
+    }
+
+    private static void AssertTpcError(InvalidOperationException error, string entity)
+    {
+        Assert.Contains($"'{entity}'", error.Message);
+        Assert.Contains("TPC", error.Message);
+        Assert.Contains("foreign key", error.Message);
+    }
+
+    private static void AssertForeignKeys(string script, string entity, string references)
+    {
+        foreach (var table in new[] { $"{entity}RagChunks", $"{entity}RagState" })
+        {
+            Assert.Matches(
+                $"CONSTRAINT \"FK_{table}_\\w+_SourceKey\" FOREIGN KEY \\(\"SourceKey\"\\) "
+                    + $"REFERENCES \"{references}\" \\(\"Id\"\\) ON DELETE CASCADE",
+                script);
+        }
+    }
+
+    private static string Script(Action<ModelBuilder> configure)
+    {
+        using var context = new ModelContext(configure);
+
+        return context.Database.GenerateCreateScript();
+    }
+
     private static InvalidOperationException BuildError(Action<ModelBuilder> configure)
     {
         using var context = new ModelContext(configure);

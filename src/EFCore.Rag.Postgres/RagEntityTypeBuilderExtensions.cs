@@ -15,17 +15,21 @@ public static class RagEntityTypeBuilderExtensions
 {
     /// <summary>
     /// Marks a string column for RAG. This adds a chunk table and an index state table to the model,
-    /// and leaves the columns of the entity's own table unchanged.
+    /// and leaves the columns of the entity's own table unchanged. It needs
+    /// <see cref="RagNpgsqlOptionsExtensions.UseRag"/> on the same <see cref="DbContext"/>.
     /// </summary>
     /// <typeparam name="TEntity">The entity type.</typeparam>
     /// <param name="entityTypeBuilder">
-    /// The builder of an entity that has a primary key with one column, configured before this call.
+    /// The builder of an entity that has a primary key with one column, configured before this call. Its rows must
+    /// be in a table, so that the database can have a foreign key to them. With TPC mapping, the entity type must
+    /// have no derived types.
     /// </param>
     /// <param name="column">The string property to index, for example <c>p =&gt; p.Description</c>.</param>
     /// <param name="configure">The settings. <see cref="RagOptionsBuilder.Dimensions"/> is required.</param>
     /// <returns>The same entity type builder, so that calls can be chained.</returns>
     /// <exception cref="InvalidOperationException">
-    /// The entity already has a RAG column, or its key, column or dimensions are not supported.
+    /// <c>UseRag</c> was not called, the entity already has a RAG column, or its column or dimensions are not
+    /// supported. An unsupported key or table mapping is reported here or when the model is finalized.
     /// </exception>
     public static EntityTypeBuilder<TEntity> HasRag<TEntity>(
         this EntityTypeBuilder<TEntity> entityTypeBuilder,
