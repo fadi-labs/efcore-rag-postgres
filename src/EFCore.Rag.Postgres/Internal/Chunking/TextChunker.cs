@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 using Microsoft.ML.Tokenizers;
 
-namespace EFCore.Rag.Postgres.Internal;
+namespace EFCore.Rag.Postgres.Internal.Chunking;
 
 // Splits text into chunks of at most "size" tokens (CHK-1). The text is first cut into pieces: paragraphs,
 // then sentences for a paragraph that is too long, then runs of tokens for such a sentence. A piece is at most

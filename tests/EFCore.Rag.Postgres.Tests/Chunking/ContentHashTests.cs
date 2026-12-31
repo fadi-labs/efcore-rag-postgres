@@ -1,4 +1,4 @@
-using EFCore.Rag.Postgres.Internal;
+using EFCore.Rag.Postgres.Internal.Chunking;
 
 namespace EFCore.Rag.Postgres.Tests;
 

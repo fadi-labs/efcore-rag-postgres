@@ -1,5 +1,7 @@
 using EFCore.Rag.Postgres;
-using EFCore.Rag.Postgres.Internal;
+using EFCore.Rag.Postgres.Internal.Embedding;
+using EFCore.Rag.Postgres.Internal.Indexing;
+using EFCore.Rag.Postgres.Internal.Setup;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;

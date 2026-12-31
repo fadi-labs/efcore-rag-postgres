@@ -1,6 +1,7 @@
 using System.Text.Json;
 
-using EFCore.Rag.Postgres.Internal;
+using EFCore.Rag.Postgres.Internal.Model;
+using EFCore.Rag.Postgres.Internal.Setup;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;

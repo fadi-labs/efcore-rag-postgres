@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions.Infrastructure;
 
-namespace EFCore.Rag.Postgres.Internal;
+namespace EFCore.Rag.Postgres.Internal.Model;
 
 // Registered by UseRag. It marks the model before OnModelCreating, so that HasRag can tell that UseRag
 // was called. It finishes what HasRag started after OnModelCreating: the source entity can be configured

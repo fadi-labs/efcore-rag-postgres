@@ -1,6 +1,8 @@
+using EFCore.Rag.Postgres.Internal.Setup;
+
 using Microsoft.Extensions.AI;
 
-namespace EFCore.Rag.Postgres.Internal;
+namespace EFCore.Rag.Postgres.Internal.Embedding;
 
 // Calls the application's generator for documents.
 internal sealed class RagEmbedder(RagRegistration registration)
