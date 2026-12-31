@@ -61,8 +61,21 @@ internal static class RagModelBuilder
                 $"RAG on entity '{sourceName}' has {dimensions} dimensions. The supported range is 1 to {MaxHalfVectorDimensions}.");
         }
 
+        if (options.ChunkTokens < 1)
+        {
+            throw new InvalidOperationException(
+                $"RAG on entity '{sourceName}' has a chunk size of {options.ChunkTokens} tokens. It must be at least 1.");
+        }
+
+        if (options.OverlapTokens < 0 || options.OverlapTokens >= options.ChunkTokens)
+        {
+            throw new InvalidOperationException(
+                $"RAG on entity '{sourceName}' has a chunk overlap of {options.OverlapTokens} tokens. "
+                + $"It must be from 0 to below the chunk size of {options.ChunkTokens}.");
+        }
+
         var model = source.Model;
-        var chunkName = sourceName + ChunkSuffix;
+        var chunkName = ChunkName(source);
         var stateName = StateName(source);
 
         if (model.FindEntityType(chunkName) is not null || model.FindEntityType(stateName) is not null)
@@ -78,10 +91,15 @@ internal static class RagModelBuilder
         AddStateTable(model, source, key, stateName);
 
         source.SetAnnotation(RagAnnotationNames.Column, column);
+        source.SetAnnotation(RagAnnotationNames.Dimensions, dimensions);
+        source.SetAnnotation(RagAnnotationNames.ChunkSize, options.ChunkTokens);
+        source.SetAnnotation(RagAnnotationNames.ChunkOverlap, options.OverlapTokens);
     }
 
     // The reverse of the chunk entity's name, for when the source entity is no longer in the model.
     public static string SourceName(IReadOnlyEntityType chunk) => chunk.Name[..^ChunkSuffix.Length];
+
+    public static string ChunkName(IReadOnlyEntityType source) => source.ShortName() + ChunkSuffix;
 
     public static string StateName(IReadOnlyEntityType source) => source.ShortName() + "RagState";
 

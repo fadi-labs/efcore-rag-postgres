@@ -84,6 +84,26 @@ namespace EFCore.Rag.Postgres.Tests
 
         protected override void OnModelCreating(ModelBuilder modelBuilder) => configure(modelBuilder);
     }
+
+    // Two entities with different dimensions: migrations allow it, indexing does not.
+    internal sealed class MixedSizeContext(DbContextOptions<MixedSizeContext> options) : DbContext(options)
+    {
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<Product>().HasRag(p => p.Description, r => r.Dimensions(3));
+            modelBuilder.Entity<Article>().HasRag(a => a.Body, r => r.Dimensions(4));
+        }
+    }
+
+    // A context as an application registers it with dependency injection. UseRag comes from AddEFCoreRag.
+    internal sealed class ShopContext(DbContextOptions<ShopContext> options) : DbContext(options)
+    {
+        // Nothing listens here: these tests never open a connection.
+        public const string ConnectionString = "Host=127.0.0.1;Port=1;Database=none;Username=none";
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+            => modelBuilder.Entity<Product>().HasRag(p => p.Description, r => r.Dimensions(3));
+    }
 }
 
 namespace EFCore.Rag.Postgres.Tests.Other

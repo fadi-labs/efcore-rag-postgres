@@ -47,7 +47,7 @@ Work through these in order, one pull request per task. Requirement ids refer to
       - Docs (7): three ADRs, `docs/tasks.md`, `docs/requirements.md`, `README.md`, `CHANGELOG.md`
       - Repository (5): `compose.yaml`, `.github/workflows/ci.yml`, `.gitignore`, `AGENTS.md`, `CONTRIBUTING.md`
 
-- [ ] **T02: Index a table on demand**
+- [x] **T02: Index a table on demand**
 
   One `IRagIndexer` call chunks and embeds a table.
 
@@ -64,6 +64,43 @@ Work through these in order, one pull request per task. Requirement ids refer to
     - The core references no provider SDK or DataIngestion package. *Unit: check references.*
   - Non-goals: hosted worker, retries, several instances, custom chunkers.
   - ADR: indexer and registration API, tokenizer choice.
+  - Plan (approved 2026-12-30):
+    - Approved with the plan:
+      - **ADR 0004 (new): indexer and registration API, tokenizer.** Contents are under Decisions.
+      - **ADR 0002 (amend): state numbers.** It says T04 defines `Status` and nothing writes to the table before then, but T02 must write it. Proposed: 0 waiting, 1 processing, 2 done, 3 failed. T02 writes only 2.
+      - **Soft-deleted rows are embedded too.** Indexing across tenants ignores all query filters, so their text also goes to the provider. Search still hides them (T03).
+    - Decisions:
+      - **Setup:** `services.AddEFCoreRag<ShopDbContext>().UseEmbeddingGenerator(generator, o => o.DocumentOptions(...))`. It also applies `UseRag`, as ADR 0001 suggests. One context per application for now; a second gives a clear error. (EMB-1, EMB-3)
+      - **Indexer:** `IndexAsync<TEntity>()` for one table, `IndexAsync()` for all. Both return counts of indexed, unchanged and skipped rows. (IDX-6)
+      - **Chunk settings:** `ChunkSize(512)` and `ChunkOverlap(64)` in `HasRag`. Changing them needs no migration. (CHK-1, CHK-2)
+      - **Tokenizer:** `Microsoft.ML.Tokenizers` with the offline `cl100k_base` data package. Counts are approximate for non-OpenAI models; a custom tokenizer can come later. (CHK-5)
+      - **Model name:** from the document options, else the generator's metadata, else a clear error.
+      - **Stale check:** compare the stored model and a SHA-256 of text, chunk settings, tokenizer and dimensions. Nothing is written just to mark a row stale. (CHK-4, EMB-4)
+      - **Size check:** embed one fixed word at host startup and compare sizes. Without a host, the first index call checks. If the provider is unreachable, startup logs a warning and continues. (REG-4)
+    - Build steps:
+      1. Write both ADR changes; add packages, chunk settings and their validation (size at least 1, overlap from 0 to below size).
+      2. Build the chunker: paragraphs, then sentences, then tokens. Overlap counts towards the limit.
+      3. Add registration, document options and the size check.
+      4. Build the indexer: read pages in key order, skip current rows, embed in batches of 64 chunks outside any transaction.
+      5. Save each row in one transaction: lock its state row, re-read the text, then replace its chunks. If the text changed, write nothing and count it as skipped. A row deleted meanwhile is also skipped.
+      6. Run saves through EF's execution strategy, so `EnableRetryOnFailure` works. Empty text gets no chunks and is marked done.
+      7. A provider error stops the call. Finished rows stay, and the next call continues. Retries are T04.
+    - **Check first in step 4:** key-order paging for `int`, `Guid` and `string` keys on both EF versions.
+    - Tests (.NET 10 and 11):
+      - **Unit, chunker:** short text whole, paragraph then sentence splits, token limit, overlap, defaults and custom values.
+      - **Unit, setup:** wrong size stops startup and names both sizes; document options reach the generator; no provider SDK or DataIngestion reference.
+      - **Integration, indexing:** from a plain `ServiceCollection`, two tenants, checking position, text, vector and model for every row.
+      - **Integration, re-indexing:** a second run makes no document embedding calls; changed text, chunk settings or model re-embeds.
+      - **Integration, safety:** a failed save keeps the old chunks; text changed during embedding is not marked current; changed chunk settings scaffold an empty migration.
+    - Files (about 35, limit 50):
+      - **`src/EFCore.Rag.Postgres` (8):** csproj, `PublicAPI.Unshipped.txt`, `RagOptionsBuilder`, `RagServiceCollectionExtensions`, `RagBuilder`, `RagEmbeddingOptions`, `IRagIndexer`, `RagIndexResult`
+      - **`src/.../Internal` (10):** `RagModelBuilder`, `RagAnnotationNames`, `TextChunker`, `ContentHash`, `RagEmbedder`, `RagStartupCheck`, `RagIndexer`, `RagEntityIndexer`, `RagIndexStore`, `RagIndexStatus`
+      - **Unit tests (6):** csproj, `TextChunkerTests`, `ContentHashTests`, `RagStartupCheckTests`, `RagRegistrationTests`, `HasRagValidationTests`
+      - **Integration tests (5):** csproj, `IndexContext`, `IndexerTests`, `IndexerSafetyTests`, `MigrationTests`
+      - **Shared by both test projects (1):** `tests/Shared/FakeEmbeddingGenerator.cs`
+      - **Docs (5):** ADR 0004, ADR 0002, `docs/tasks.md`, `README.md`, `CHANGELOG.md`
+    - **Not included:** hosted worker, retries, several instances, custom chunkers, query options (T03).
+    - **Done when:** `dotnet build`, unit tests, integration tests and `dotnet format` all pass.
 
 - [ ] **T03: Tenant-safe vector search**
 

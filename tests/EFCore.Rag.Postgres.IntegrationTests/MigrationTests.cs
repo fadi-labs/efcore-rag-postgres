@@ -129,6 +129,52 @@ public class MigrationTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Changing_only_the_chunk_settings_gives_an_empty_migration()
+    {
+        var database = await postgres.CreateDatabaseAsync();
+        ScaffoldedMigration first;
+        using (var context = Create(new IndexSettings()))
+        {
+            first = MigrationHarness.Scaffold(context, MigrationHarness.AddRag);
+        }
+
+        var changed = new IndexSettings(ChunkSize: 100, ChunkOverlap: 10);
+        var firstAssembly = MigrationHarness.Compile(first);
+        ScaffoldedMigration second;
+        using (var context = Create(changed, firstAssembly))
+        {
+            second = MigrationHarness.Scaffold(context, "A3Nothing");
+        }
+
+        using (var context = Create(changed, firstAssembly))
+        {
+            Assert.False(context.Database.HasPendingModelChanges());
+        }
+
+        using var compiled = Create(changed, MigrationHarness.Compile(first, second));
+        var migration = MigrationHarness.Load(compiled, "A3Nothing");
+
+        Assert.Empty(migration.UpOperations);
+        Assert.Empty(migration.DownOperations);
+
+        IndexContext Create(IndexSettings settings, System.Reflection.Assembly? migrations = null)
+        {
+            var options = new DbContextOptionsBuilder<IndexContext>()
+                .UseNpgsql(database, npgsql =>
+                {
+                    npgsql.UseRag();
+                    if (migrations is not null)
+                    {
+                        npgsql.MigrationsAssembly(migrations);
+                    }
+                })
+                .EnableServiceProviderCaching(false);
+
+            return new IndexContext(options.Options, settings);
+        }
+    }
+
+    [Fact]
     public async Task Adding_rag_to_a_database_with_rows_leaves_them_unchanged()
     {
         const string Products = """SELECT "Id", "TenantId", "Description", "Deleted", xmin FROM "Products" ORDER BY "Id" """;
