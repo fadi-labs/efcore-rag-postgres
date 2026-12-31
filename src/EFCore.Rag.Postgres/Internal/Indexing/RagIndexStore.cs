@@ -1,6 +1,8 @@
 using System.Data;
 using System.Data.Common;
 
+using EFCore.Rag.Postgres.Internal.Model;
+
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -10,7 +12,7 @@ using Npgsql;
 
 using Pgvector;
 
-namespace EFCore.Rag.Postgres.Internal;
+namespace EFCore.Rag.Postgres.Internal.Indexing;
 
 // Writes one row's chunks and state in one transaction. Plain SQL, so that nothing stays in the change tracker
 // between retries. Values are always parameters, converted by the column's type mapping, so that value converters
@@ -106,15 +108,15 @@ internal sealed class RagIndexStore
         {
             (string Property, object? Value)[] values =
             [
-                ("SourceKey", key),
-                ("Status", (int)RagIndexStatus.Done),
-                ("ContentHash", hash),
-                ("Model", model),
-                ("Attempts", 0),
-                ("NextAttemptAt", null),
-                ("LastError", null),
-                ("ClaimedUntil", null),
-                ("UpdatedAt", DateTimeOffset.UtcNow),
+                (RagColumnNames.SourceKey, key),
+                (RagColumnNames.Status, (int)RagIndexStatus.Done),
+                (RagColumnNames.ContentHash, hash),
+                (RagColumnNames.Model, model),
+                (RagColumnNames.Attempts, 0),
+                (RagColumnNames.NextAttemptAt, null),
+                (RagColumnNames.LastError, null),
+                (RagColumnNames.ClaimedUntil, null),
+                (RagColumnNames.UpdatedAt, DateTimeOffset.UtcNow),
             ];
             var columns = values.Select(value => _state.Column(value.Property)).ToList();
             var parameters = values.Select(value => Add(command, _state, value.Property, value.Value)).ToList();
@@ -139,11 +141,11 @@ internal sealed class RagIndexStore
         await using (delete.ConfigureAwait(false))
         {
             delete.CommandText =
-                $"DELETE FROM {_chunks.Name} WHERE {_chunks.Column("SourceKey")} = {Add(delete, _chunks, "SourceKey", key)}";
+                $"DELETE FROM {_chunks.Name} WHERE {_chunks.Column(RagColumnNames.SourceKey)} = {Add(delete, _chunks, RagColumnNames.SourceKey, key)}";
             await delete.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        var half = _chunks.Property("Embedding").ClrType == typeof(HalfVector);
+        var half = _chunks.Property(RagColumnNames.Embedding).ClrType == typeof(HalfVector);
         for (var position = 0; position < chunks.Count; position++)
         {
             var (text, vector) = chunks[position];
@@ -152,11 +154,11 @@ internal sealed class RagIndexStore
                 : new Vector(vector);
             (string Property, object Value)[] values =
             [
-                ("SourceKey", key),
-                ("Model", model),
-                ("Position", position),
-                ("Text", text),
-                ("Embedding", embedding),
+                (RagColumnNames.SourceKey, key),
+                (RagColumnNames.Model, model),
+                (RagColumnNames.Position, position),
+                (RagColumnNames.Text, text),
+                (RagColumnNames.Embedding, embedding),
             ];
 
             var insert = CreateCommand();

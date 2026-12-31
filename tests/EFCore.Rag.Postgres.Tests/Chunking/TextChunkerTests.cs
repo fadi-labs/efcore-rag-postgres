@@ -1,4 +1,4 @@
-using EFCore.Rag.Postgres.Internal;
+using EFCore.Rag.Postgres.Internal.Chunking;
 
 using Microsoft.ML.Tokenizers;
 

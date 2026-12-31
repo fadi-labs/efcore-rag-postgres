@@ -1,10 +1,13 @@
+using EFCore.Rag.Postgres.Internal.Model;
+using EFCore.Rag.Postgres.Internal.Setup;
+
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace EFCore.Rag.Postgres.Internal;
+namespace EFCore.Rag.Postgres.Internal.Embedding;
 
 // Compares the model's vector size with the configured dimensions (REG-4). A host runs it at startup;
 // without one, or when the provider could not be reached then, the indexer runs it before it writes.
@@ -23,10 +26,6 @@ internal sealed partial class RagStartupCheck(
 
     private volatile bool _passed;
 
-    public static IEnumerable<IEntityType> RegisteredTypes(IModel model)
-        => model.GetEntityTypes()
-            .Where(entityType => entityType.FindAnnotation(RagAnnotationNames.Column) is not null);
-
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         List<IEntityType> sources;
@@ -34,7 +33,7 @@ internal sealed partial class RagStartupCheck(
         await using (scope.ConfigureAwait(false))
         {
             var context = (DbContext)scope.ServiceProvider.GetRequiredService(registration.ContextType);
-            sources = [.. RegisteredTypes(context.Model)];
+            sources = [.. RagEntitySettings.RegisteredTypes(context.Model)];
         }
 
         if (sources.Count == 0)
@@ -73,7 +72,7 @@ internal sealed partial class RagStartupCheck(
     {
         if (!_passed)
         {
-            List<IEntityType> sources = [.. RegisteredTypes(model)];
+            List<IEntityType> sources = [.. RagEntitySettings.RegisteredTypes(model)];
             CheckOneSize(sources);
             Verify(sources, await ProbeAsync(cancellationToken).ConfigureAwait(false));
         }
@@ -93,7 +92,7 @@ internal sealed partial class RagStartupCheck(
         }
     }
 
-    private static int Dimensions(IEntityType source) => (int)source[RagAnnotationNames.Dimensions]!;
+    private static int Dimensions(IEntityType source) => RagEntitySettings.Read(source).Dimensions;
 
     private void Verify(IEnumerable<IEntityType> sources, int size)
     {

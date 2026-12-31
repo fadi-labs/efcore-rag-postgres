@@ -1,9 +1,12 @@
+using EFCore.Rag.Postgres.Internal.Migrations;
+using EFCore.Rag.Postgres.Internal.Model;
+
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EFCore.Rag.Postgres.Internal;
+namespace EFCore.Rag.Postgres.Internal.Setup;
 
 internal sealed class RagOptionsExtension : IDbContextOptionsExtension
 {

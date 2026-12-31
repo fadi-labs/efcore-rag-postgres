@@ -1,4 +1,4 @@
-namespace EFCore.Rag.Postgres.Internal;
+namespace EFCore.Rag.Postgres.Internal.Model;
 
 // The annotations are written into migration snapshots, so renaming one changes users' migrations.
 internal static class RagAnnotationNames

@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 
 using EFCore.Rag.Postgres;
-using EFCore.Rag.Postgres.Internal;
+using EFCore.Rag.Postgres.Internal.Model;
 
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;

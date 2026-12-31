@@ -1,8 +1,12 @@
+using EFCore.Rag.Postgres.Internal.Embedding;
+using EFCore.Rag.Postgres.Internal.Model;
+using EFCore.Rag.Postgres.Internal.Setup;
+
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace EFCore.Rag.Postgres.Internal;
+namespace EFCore.Rag.Postgres.Internal.Indexing;
 
 internal sealed class RagIndexer(
     RagRegistration registration,
@@ -23,7 +27,7 @@ internal sealed class RagIndexer(
         await using (scope.ConfigureAwait(false))
         {
             var context = (DbContext)scope.ServiceProvider.GetRequiredService(registration.ContextType);
-            var sources = RagStartupCheck.RegisteredTypes(context.Model)
+            var sources = RagEntitySettings.RegisteredTypes(context.Model)
                 .Where(source => entityClrType is null || source.ClrType == entityClrType)
                 .ToList();
             if (entityClrType is not null && sources.Count == 0)

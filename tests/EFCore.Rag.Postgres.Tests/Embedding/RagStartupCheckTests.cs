@@ -1,3 +1,4 @@
+using EFCore.Rag.Postgres.Internal.Embedding;
 using EFCore.Rag.Postgres.TestSupport;
 
 using Microsoft.EntityFrameworkCore;

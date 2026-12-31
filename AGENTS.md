@@ -15,6 +15,7 @@ Run all of them before saying a change is done. If Docker is missing, say that t
 ## Layout
 
 - `src/` published packages, `tests/` tests, `samples/` sample application
+- `src/EFCore.Rag.Postgres/Internal/` groups internal types by feature: `Model`, `Migrations`, `Setup`, `Chunking`, `Embedding`, `Indexing`. What each may use is in [ADR 0005](docs/decisions/0005-code-groups.md), and a unit test checks it.
 - `eval/datasets`, `eval/recordings`, `eval/baseline.json` evaluation data
 - `docs/tasks.md` the task list
 - `docs/decisions/` short decision records (ADRs)

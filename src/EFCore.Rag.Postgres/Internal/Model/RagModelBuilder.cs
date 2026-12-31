@@ -5,7 +5,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 using Pgvector;
 
-namespace EFCore.Rag.Postgres.Internal;
+namespace EFCore.Rag.Postgres.Internal.Model;
 
 // Adds the tables of ADR 0002 to the model.
 internal static class RagModelBuilder
@@ -14,7 +14,6 @@ internal static class RagModelBuilder
     private const int MaxVectorDimensions = 2000;
     private const int MaxHalfVectorDimensions = 4000;
 
-    private const string SourceKey = "SourceKey";
     private const string ChunkSuffix = "RagChunk";
 
     public static void Add(IMutableEntityType source, string column, RagOptionsBuilder options)
@@ -29,7 +28,7 @@ internal static class RagModelBuilder
                 + "UseNpgsql(connectionString, o => o.UseRag()). EF Core does not apply UseRag automatically with UseInternalServiceProvider, which is not supported.");
         }
 
-        if (source.FindAnnotation(RagAnnotationNames.Column)?.Value is string existing)
+        if (RagEntitySettings.FindColumn(source) is { } existing)
         {
             throw new InvalidOperationException(
                 $"Entity '{sourceName}' already has the RAG column '{existing}'. An entity can have only one RAG column.");
@@ -115,13 +114,13 @@ internal static class RagModelBuilder
         chunk.SetTableName(name + "s");
         chunk.SetAnnotation(RagAnnotationNames.ChunkTable, true);
 
-        var key = AddRequired(chunk, SourceKey, sourceKey.Properties[0].ClrType);
-        var modelName = AddRequired(chunk, "Model", typeof(string));
-        var position = chunk.AddIndexerProperty("Position", typeof(int));
-        var text = AddRequired(chunk, "Text", typeof(string));
+        var key = AddRequired(chunk, RagColumnNames.SourceKey, sourceKey.Properties[0].ClrType);
+        var modelName = AddRequired(chunk, RagColumnNames.Model, typeof(string));
+        var position = chunk.AddIndexerProperty(RagColumnNames.Position, typeof(int));
+        var text = AddRequired(chunk, RagColumnNames.Text, typeof(string));
 
         var half = dimensions > MaxVectorDimensions;
-        var embedding = AddRequired(chunk, "Embedding", half ? typeof(HalfVector) : typeof(Vector));
+        var embedding = AddRequired(chunk, RagColumnNames.Embedding, half ? typeof(HalfVector) : typeof(Vector));
         embedding.SetColumnType($"{(half ? "halfvec" : "vector")}({dimensions})");
 
         chunk.SetPrimaryKey([key, modelName, position]);
@@ -146,15 +145,15 @@ internal static class RagModelBuilder
         var state = model.AddEntityType(name, typeof(Dictionary<string, object>));
         state.SetTableName(name);
 
-        var key = AddRequired(state, SourceKey, sourceKey.Properties[0].ClrType);
-        var status = state.AddIndexerProperty("Status", typeof(int));
-        state.AddIndexerProperty("ContentHash", typeof(string));
-        state.AddIndexerProperty("Model", typeof(string));
-        state.AddIndexerProperty("Attempts", typeof(int));
-        var nextAttemptAt = state.AddIndexerProperty("NextAttemptAt", typeof(DateTimeOffset?));
-        state.AddIndexerProperty("LastError", typeof(string));
-        state.AddIndexerProperty("ClaimedUntil", typeof(DateTimeOffset?));
-        state.AddIndexerProperty("UpdatedAt", typeof(DateTimeOffset));
+        var key = AddRequired(state, RagColumnNames.SourceKey, sourceKey.Properties[0].ClrType);
+        var status = state.AddIndexerProperty(RagColumnNames.Status, typeof(int));
+        state.AddIndexerProperty(RagColumnNames.ContentHash, typeof(string));
+        state.AddIndexerProperty(RagColumnNames.Model, typeof(string));
+        state.AddIndexerProperty(RagColumnNames.Attempts, typeof(int));
+        var nextAttemptAt = state.AddIndexerProperty(RagColumnNames.NextAttemptAt, typeof(DateTimeOffset?));
+        state.AddIndexerProperty(RagColumnNames.LastError, typeof(string));
+        state.AddIndexerProperty(RagColumnNames.ClaimedUntil, typeof(DateTimeOffset?));
+        state.AddIndexerProperty(RagColumnNames.UpdatedAt, typeof(DateTimeOffset));
 
         state.SetPrimaryKey([key]);
         AddSourceForeignKey(state, key, source, sourceKey);

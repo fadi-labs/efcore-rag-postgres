@@ -102,12 +102,75 @@ Work through these in order, one pull request per task. Requirement ids refer to
     - **Not included:** hosted worker, retries, several instances, custom chunkers, query options (T03).
     - **Done when:** `dotnet build`, unit tests, integration tests and `dotnet format` all pass.
 
+- [x] **T13: Group the code by feature**
+
+  Contributors can find code by feature, and a test fails when one group depends on another that it should not. Do it before T03, so that search starts in the new layout.
+
+  - Requirements: none. It is a refactoring that keeps T03 to T07 maintainable.
+  - Depends on: T02
+  - Estimated files: 41, mostly moves. Over the usual 30, but under the limit of 50.
+  - Layout: public types stay in the project root. `Internal/` gets these groups, and each namespace matches its folder:
+
+    | Group | Types | May use |
+    | --- | --- | --- |
+    | `Model` | `RagModelBuilder`, `RagModelConvention`, `RagAnnotationNames`, new `RagColumnNames` and `RagEntitySettings` | none |
+    | `Migrations` | `RagMigrationsSqlGenerator` | `Model` |
+    | `Setup` | `RagOptionsExtension`, `RagRegistration` | `Model`, `Migrations` |
+    | `Chunking` | `TextChunker`, `ContentHash` | none |
+    | `Embedding` | `RagEmbedder`, `RagStartupCheck` | `Model`, `Setup` |
+    | `Indexing` | `RagIndexer`, `RagEntityIndexer`, `RagIndexStore`, `RagIndexStatus` | `Model`, `Setup`, `Chunking`, `Embedding` |
+
+  - Acceptance criteria:
+    - Internal types are in the groups above, and both test projects use the same group names where they apply. *Reviewer check.*
+    - A group that uses a group outside its "May use" list fails, including use inside a method body. A new group without a list also fails. *Unit.*
+    - `Chunking` does not use EF Core, Npgsql or pgvector. *Unit.*
+    - Column property names of the chunk and state tables are defined once and used by the model, the indexer and the store. *Reviewer check.*
+    - Entity settings are read from annotations in one place, `RagEntitySettings`. *Unit: the values given to `HasRag` are read back.*
+    - The public API files are unchanged, and public types keep their namespaces. *Build, with the API analyzer.*
+    - Behavior and schema are unchanged. *All existing unit and integration tests pass on both frameworks, with no assertion changed.*
+  - Non-goals: new projects or packages, interfaces with one implementation, custom chunkers, empty folders for later tasks, behavior changes.
+  - ADR: a short one for the groups and their dependency rules. No public API or schema change.
+  - Plan (approved 2026-12-31):
+    - Refactoring only. No requirement ids, no behavior, public API or schema change.
+    - Decisions (approved):
+      - **ADR 0005 (new):** the six groups, their "May use" lists, and that groups may use the public types in the root. No other ADR is needed.
+      - **Dependency test uses Roslyn** (`Microsoft.CodeAnalysis.CSharp`, unit test project only). It reads the source, so it sees method bodies and constants. Tools that read the compiled DLL miss constants such as `RagAnnotationNames.Column`, because the compiler copies their values.
+      - **Test files move into group folders but keep their namespaces**, so test names and scaffolded migrations stay the same.
+      - **`RegisteredTypes` moves** from `RagStartupCheck` to `RagEntitySettings`, because it also reads an annotation.
+    - Steps:
+      1. Run all tests first, to have a baseline on .NET 10 and 11.
+      2. Write ADR 0005, and add the `Internal/` groups to the layout in `AGENTS.md`.
+      3. Move the 14 internal files with `git mv`, then update namespaces and usings. Build and test before changing any code.
+      4. Add `RagColumnNames` and use it in the model builder, indexer and store. The names themselves stay the same.
+      5. Add `RagEntitySettings` (column, dimensions, chunk size, overlap) and use it wherever these annotations are read. Annotation names stay the same, because they are in users' migration snapshots.
+      6. Move the test files, then add the new tests.
+      7. Run build, unit tests, integration tests and `dotnet format`.
+    - How each criterion is checked:
+      - **Groups and folder names:** reviewer check against the task's list.
+      - **Forbidden use fails:** unit tests give the checker small samples: use in a method body, use of a constant, and a group without a list. Then it checks the real source.
+      - **No false pass:** the test also fails if it finds no source files or cannot resolve a name.
+      - **`Chunking` stays independent:** the same test rejects EF Core, Npgsql and pgvector there.
+      - **Column names defined once:** reviewer check. Existing tests keep their literal names, so they catch a changed value.
+      - **Settings read in one place:** a unit test reads back custom and default `HasRag` values.
+      - **Public API:** both `PublicAPI.*.txt` files are unchanged and the build passes.
+      - **Behavior and schema:** all existing tests pass with no assertion changed. Only usings and file locations may differ.
+    - Files (39, limit 50):
+      - **`Internal/` (16):** 14 moved as listed in the task, plus new `Model/RagColumnNames.cs` and `Model/RagEntitySettings.cs`
+      - **Public files, usings only (4):** `RagBuilder`, `RagEntityTypeBuilderExtensions`, `RagNpgsqlOptionsExtensions`, `RagServiceCollectionExtensions`
+      - **Unit tests moved (6):** `Chunking/` `TextChunkerTests`, `ContentHashTests`; `Model/` `HasRagModelTests`, `HasRagValidationTests`; `Setup/` `RagRegistrationTests`; `Embedding/` `RagStartupCheckTests`
+      - **Unit tests new or changed (3):** `Model/RagEntitySettingsTests`, `DependencyRuleTests`, csproj
+      - **Integration tests moved (7):** `Migrations/` `MigrationTests`, `MigrationHarness`, `PgvectorVersionTests`; `Model/` `CascadeDeleteTests`; `Indexing/` `IndexerTests`, `IndexerSafetyTests`, `IndexContext`
+      - **Docs (3):** ADR 0005, `docs/tasks.md`, `AGENTS.md`
+    - Risks:
+      - **Roslyn setup:** the test must handle implicit usings, `#if` and generated code. Prove this on both frameworks before writing the rules. If it fails, stop and ask.
+      - **Not included:** new projects, new interfaces, custom chunkers, or folders for T03 and later.
+
 - [ ] **T03: Tenant-safe vector search**
 
   Search returns ranked chunks and respects the application's query filters.
 
   - Requirements: RET-1, RET-2, RET-3, RET-5, EMB-3 (queries), EMB-4 (query side)
-  - Depends on: T02
+  - Depends on: T02, T13
   - Estimated files: 18
   - Acceptance criteria:
     - Returns chunk text, source key, score and citation details, best first. *Integration, with known vectors.*

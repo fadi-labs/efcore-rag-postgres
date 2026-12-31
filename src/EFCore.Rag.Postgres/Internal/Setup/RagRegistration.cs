@@ -1,6 +1,6 @@
 using Microsoft.Extensions.AI;
 
-namespace EFCore.Rag.Postgres.Internal;
+namespace EFCore.Rag.Postgres.Internal.Setup;
 
 // What AddEFCoreRag and UseEmbeddingGenerator configured.
 internal sealed class RagRegistration(Type contextType)

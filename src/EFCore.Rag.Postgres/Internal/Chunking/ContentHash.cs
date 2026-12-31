@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace EFCore.Rag.Postgres.Internal;
+namespace EFCore.Rag.Postgres.Internal.Chunking;
 
 // Everything that decides a row's chunks and vectors, except the model name, which is compared on its own.
 // The chunker version is included, so that a changed chunker re-indexes the rows.

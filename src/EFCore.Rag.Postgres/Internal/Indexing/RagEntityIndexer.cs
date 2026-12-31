@@ -1,8 +1,12 @@
+using EFCore.Rag.Postgres.Internal.Chunking;
+using EFCore.Rag.Postgres.Internal.Embedding;
+using EFCore.Rag.Postgres.Internal.Model;
+
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata;
 
-namespace EFCore.Rag.Postgres.Internal;
+namespace EFCore.Rag.Postgres.Internal.Indexing;
 
 internal abstract class RagEntityIndexer
 {
@@ -22,11 +26,8 @@ internal sealed class RagEntityIndexer<TEntity, TKey>(
     private const int PageSize = 100;
     private const int BatchSize = 64;
 
-    private readonly string _column = (string)source[RagAnnotationNames.Column]!;
+    private readonly RagEntitySettings _settings = RagEntitySettings.Read(source);
     private readonly string _keyName = source.FindPrimaryKey()!.Properties[0].Name;
-    private readonly int _dimensions = (int)source[RagAnnotationNames.Dimensions]!;
-    private readonly int _chunkSize = (int)source[RagAnnotationNames.ChunkSize]!;
-    private readonly int _chunkOverlap = (int)source[RagAnnotationNames.ChunkOverlap]!;
     private readonly RagIndexStore _store = new(context, source);
 
     // How EF compares this key, for example byte arrays by their content.
@@ -45,7 +46,7 @@ internal sealed class RagEntityIndexer<TEntity, TKey>(
 
     public override async Task<RagIndexResult> RunAsync(CancellationToken cancellationToken)
     {
-        var chunker = new TextChunker(_chunkSize, _chunkOverlap);
+        var chunker = new TextChunker(_settings.ChunkSize, _settings.ChunkOverlap);
         var page = await ReadPageAsync(Rows, cancellationToken).ConfigureAwait(false);
 
         while (page.Count > 0)
@@ -57,7 +58,11 @@ internal sealed class RagEntityIndexer<TEntity, TKey>(
             foreach (var row in page)
             {
                 var hash = ContentHash.Compute(
-                    row.Text, _chunkSize, _chunkOverlap, TextChunker.TokenizerName, _dimensions);
+                    row.Text,
+                    _settings.ChunkSize,
+                    _settings.ChunkOverlap,
+                    TextChunker.TokenizerName,
+                    _settings.Dimensions);
                 if (current.TryGetValue(row.Key, out var stored) && stored == hash)
                 {
                     _unchanged++;
@@ -98,7 +103,7 @@ internal sealed class RagEntityIndexer<TEntity, TKey>(
         => await rows
             .OrderBy(entity => EF.Property<TKey>(entity, _keyName))
             .Take(PageSize)
-            .Select(entity => new Row(EF.Property<TKey>(entity, _keyName), EF.Property<string>(entity, _column)))
+            .Select(entity => new Row(EF.Property<TKey>(entity, _keyName), EF.Property<string>(entity, _settings.Column)))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -110,13 +115,13 @@ internal sealed class RagEntityIndexer<TEntity, TKey>(
 
         return await context.Set<Dictionary<string, object>>(RagModelBuilder.StateName(source))
             .AsNoTracking()
-            .Where(state => keys.Contains(EF.Property<TKey>(state, "SourceKey"))
-                && EF.Property<int>(state, "Status") == done
-                && EF.Property<string>(state, "Model") == modelName)
+            .Where(state => keys.Contains(EF.Property<TKey>(state, RagColumnNames.SourceKey))
+                && EF.Property<int>(state, RagColumnNames.Status) == done
+                && EF.Property<string>(state, RagColumnNames.Model) == modelName)
             .Select(state => new
             {
-                Key = EF.Property<TKey>(state, "SourceKey"),
-                Hash = EF.Property<string?>(state, "ContentHash"),
+                Key = EF.Property<TKey>(state, RagColumnNames.SourceKey),
+                Hash = EF.Property<string?>(state, RagColumnNames.ContentHash),
             })
             .ToDictionaryAsync(state => state.Key, state => state.Hash, _keyComparer, cancellationToken)
             .ConfigureAwait(false);
@@ -132,11 +137,11 @@ internal sealed class RagEntityIndexer<TEntity, TKey>(
             var embedded = await embedder.EmbedDocumentsAsync(batch, cancellationToken).ConfigureAwait(false);
             foreach (var vector in embedded)
             {
-                if (vector.Length != _dimensions)
+                if (vector.Length != _settings.Dimensions)
                 {
                     throw new InvalidOperationException(
                         $"The embedding model returned a vector with {vector.Length} dimensions, but RAG on entity "
-                        + $"'{source.ShortName()}' is configured with Dimensions({_dimensions}).");
+                        + $"'{source.ShortName()}' is configured with Dimensions({_settings.Dimensions}).");
                 }
 
                 vectors.Add(vector);
