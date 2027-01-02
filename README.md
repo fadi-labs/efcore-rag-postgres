@@ -6,7 +6,7 @@ Early development: nothing is published yet. See the [requirements](docs/require
 
 ## Registration and migration
 
-So far the library creates the storage and indexes it on demand. It does not search yet. It needs .NET 10 or 11, and PostgreSQL with pgvector 0.8 or later.
+So far the library creates the storage, indexes it on demand and searches it. It needs .NET 10 or 11, and PostgreSQL with pgvector 0.8 or later.
 
 ```csharp
 // Once per DbContext: vector support and the pgvector version check
@@ -48,3 +48,27 @@ var result = await serviceProvider.GetRequiredService<IRagIndexer>().IndexAsync(
 - A row is embedded again when its text, the chunk settings, the dimensions or the model changes. **Changes to other document options are not detected**, so clear the state table if such a change should re-index.
 - The model name is taken from `DocumentOptions` (`ModelId`), else from the generator.
 - An error from the provider stops the call. Rows saved before it stay, and the next call continues. There are no retries yet, and no background worker.
+
+## Search
+
+```csharp
+// IRagRetriever is scoped: take it from the same scope as your DbContext, for example the request
+var hits = await retriever.SearchAsync<Product>(
+    "waterproof hiking boots",
+    new RagSearchOptions<Product> { Count = 10, MinimumScore = 0.5, Filter = p => p.InStock },
+    cancellationToken);
+```
+
+Each hit has the chunk `Text`, the `SourceKey` of its row, a `Score`, and `EntityName`, `Column` and `Position` for citations. One row can give several hits. The options are optional: `Count` defaults to 5, and there is no minimum score or filter.
+
+**An entity without a query filter returns rows of all tenants, and soft-deleted rows.** The library cannot know which column holds the tenant. If your data has tenants or soft delete, define the filter with `HasQueryFilter` on every entity you register.
+
+**Results are incomplete after a model change until re-indexing has finished.** A search only reads chunks of the current model, so rows that are still indexed with the previous model are not found.
+
+- The score is the cosine similarity, from -1 to 1. Higher is better, and the best hit comes first. `MinimumScore` is applied to the top `Count` hits.
+- A search joins to your entity on the `DbContext` of the current scope, so your query filters apply, for example for tenants and soft delete.
+- `Filter` is added to your query filters. A search whose compiled query has `IgnoreQueryFilters`, for example through a captured query, is rejected. A direct call in the filter is rejected before the question is sent to the provider; any other after that, before the search runs its SQL.
+- EF Core may run a subquery in `Filter` separately, for example `Items.Any(spec)` where `spec` is converted implicitly to an expression. Such a query is then not checked. It cannot add rows to the hits, but it can reveal whether other rows exist. The check also does not cover a query interceptor of your own that removes filters, and it is not a sandbox for filters built from untrusted input.
+- The question is sent to the embedding provider. Set options for it with `o.QueryOptions(...)` in `UseEmbeddingGenerator`. It uses the model of `DocumentOptions`; another `ModelId` is an error.
+- A search sets `hnsw.iterative_scan = strict_order` for its own query, so that a filtered search still returns enough rows. It opens a transaction for this, or uses yours and restores the previous value.
+- pgvector limits how far such a scan goes, by default to 20,000 tuples (`hnsw.max_scan_tuples`) and to `work_mem` times `hnsw.scan_mem_multiplier` of memory. An extremely selective filter can therefore return fewer hits than `Count`. The library has no setting for this yet.

@@ -165,7 +165,7 @@ Work through these in order, one pull request per task. Requirement ids refer to
       - **Roslyn setup:** the test must handle implicit usings, `#if` and generated code. Prove this on both frameworks before writing the rules. If it fails, stop and ask.
       - **Not included:** new projects, new interfaces, custom chunkers, or folders for T03 and later.
 
-- [ ] **T03: Tenant-safe vector search**
+- [x] **T03: Tenant-safe vector search**
 
   Search returns ranked chunks and respects the application's query filters.
 
@@ -183,6 +183,46 @@ Work through these in order, one pull request per task. Requirement ids refer to
     - The documentation says that results are incomplete after a model change until re-indexing finishes. *Reviewer check.*
   - Non-goals: hybrid search, reranking, fuzzy search.
   - ADR: retriever API, score definition.
+  - Plan (approved 2026-12-31):
+    - Approving this plan also approves:
+      - **ADR 0006 (new):** retriever API and score definition, as described below.
+      - **ADR 0005 (amend):** a new `Search` group that may use `Model`, `Setup` and `Embedding`.
+    - Public API:
+      - **Call:** `IRagRetriever.SearchAsync<Product>("hiking boots", options, cancellationToken)`; `options` is optional.
+      - **`RagSearchOptions<TEntity>`:** `Count` (default 5, at least 1), `MinimumScore` (default none), `Filter` (a LINQ expression on the entity).
+      - **`RagSearchHit`:** `Text`, `SourceKey`, `Score`, and for citations `EntityName`, `Column`, `Position`. One row can give several hits.
+      - **Score:** cosine similarity, 1 minus the distance, from -1 to 1. Higher is better.
+      - **`QueryOptions(...)`:** added next to `DocumentOptions(...)` for the embedding call.
+    - Decisions:
+      - **The retriever is scoped** and uses the caller's own `DbContext`. A new scope, as the indexer uses, could lose the signed-in tenant. (RET-2)
+      - **Filters can only narrow.** I expect EF to apply `IgnoreQueryFilters()` inside a caller's filter to the whole query, which would expose other tenants. Such a filter is rejected, also when it comes from a captured query. (RET-3)
+      - **One model only.** Search reads only chunks of the current model. Query options without a `ModelId` inherit the document one; a different one is an error. (EMB-4)
+      - **Iterative scans:** `SET LOCAL hnsw.iterative_scan = strict_order` in a short transaction. Inside the caller's transaction, the old value is restored afterwards. (RET-5)
+      - **Minimum score is applied after the top results are read.** The result is the same, and a high minimum does not cause a long index scan.
+    - Steps:
+      1. **Check first, on both EF versions:** the EF join uses the HNSW index for `vector` and `halfvec`, and how `IgnoreQueryFilters()` in a filter behaves. If the index is not used, stop and ask.
+      2. Write both ADR changes, then add the public types and query options.
+      3. Extend `RagEmbedder` for queries: model rule and vector size check. Embed before opening a transaction.
+      4. Build `Search`: source set, caller filter, join to chunks, model filter, order by distance, take `Count`. Support `EnableRetryOnFailure`.
+      5. Update the docs, then run build, both test projects and `dotnet format`.
+    - Tests (.NET 10 and 11):
+      - **Unit:** query options reach the generator; model inheritance and mismatch; invalid count; unregistered entity; group rules.
+      - **Integration, results:** known vectors give the right order, scores and citation details; count and minimum score; `int`, `Guid`, renamed and converted keys; `halfvec`.
+      - **Integration, isolation:** two tenants plus soft delete, where the closest match is foreign or deleted; a filter naming another tenant returns nothing; `IgnoreQueryFilters()` is rejected.
+      - **Integration, large table:** the nearest rows belong to another tenant, yet the full count returns. Check the plan for the HNSW index, on pgvector 1.0.0 and on 0.8.0, where iterative scans are off by default.
+      - **Integration, other:** chunks of a second model are never returned; search works inside a caller's transaction and with retries on.
+      - **Reviewer check:** the README says results are incomplete after a model change until re-indexing finishes.
+    - Files (about 26; the task estimated 18, the limit is 50):
+      - **Public, `src/EFCore.Rag.Postgres` (7):** new `IRagRetriever`, `RagSearchOptions`, `RagSearchHit`; changed `RagEmbeddingOptions`, `RagBuilder`, `RagServiceCollectionExtensions`, `PublicAPI.Unshipped.txt`
+      - **`Internal/` (5):** new `Search/RagRetriever`, `Search/RagEntitySearch`, `Search/RagFilterCheck`; changed `Embedding/RagEmbedder`, `Setup/RagRegistration`
+      - **Unit tests (3):** new `Embedding/RagEmbedderTests`, `Search/RagRetrieverTests`; changed `DependencyRuleTests`
+      - **Integration tests (4):** new `Search/SearchTests`, `Search/SearchIsolationTests`, `Search/SearchPlanTests`; changed `Indexing/IndexContext`
+      - **Shared (1):** `FakeEmbeddingGenerator`, to set known vectors
+      - **Docs (6):** ADR 0006, ADR 0005, `docs/tasks.md`, `README.md`, `CHANGELOG.md`, `AGENTS.md`
+    - Limits and risks:
+      - pgvector stops an iterative scan after 20,000 tuples by default, so an extremely selective filter can still return fewer. The README will say so; no setting for it yet.
+      - **Not included:** hybrid search, reranking, fuzzy search, the agent tool (T06).
+    - Change after the build (2027-01-01): the filter check no longer reads and rewrites the caller's filter. An interceptor that `UseRag` registers checks the query that EF Core compiles, because reviews kept finding ways to hide `IgnoreQueryFilters` from a check of the expression. Only a direct call is still rejected before the question is embedded. `Search/RagFilterCheck` in the file list above was replaced by `Setup/RagSearchGuard`. See [ADR 0006](decisions/0006-retriever-and-score.md).
 
 - [ ] **T04: Background worker and sweep**
 
