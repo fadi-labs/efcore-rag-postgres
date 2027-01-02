@@ -22,3 +22,22 @@ EFCore.Rag.Postgres.RagOptionsBuilder.ChunkOverlap(int tokens) -> EFCore.Rag.Pos
 EFCore.Rag.Postgres.RagOptionsBuilder.ChunkSize(int tokens) -> EFCore.Rag.Postgres.RagOptionsBuilder!
 Microsoft.Extensions.DependencyInjection.RagServiceCollectionExtensions
 static Microsoft.Extensions.DependencyInjection.RagServiceCollectionExtensions.AddEFCoreRag<TContext>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> EFCore.Rag.Postgres.RagBuilder!
+EFCore.Rag.Postgres.IRagRetriever
+EFCore.Rag.Postgres.IRagRetriever.SearchAsync<TEntity>(string! query, EFCore.Rag.Postgres.RagSearchOptions<TEntity!>? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<EFCore.Rag.Postgres.RagSearchHit!>!>!
+EFCore.Rag.Postgres.RagEmbeddingOptions.QueryOptions(Microsoft.Extensions.AI.EmbeddingGenerationOptions! options) -> EFCore.Rag.Postgres.RagEmbeddingOptions!
+EFCore.Rag.Postgres.RagSearchHit
+EFCore.Rag.Postgres.RagSearchHit.Column.get -> string!
+EFCore.Rag.Postgres.RagSearchHit.EntityName.get -> string!
+EFCore.Rag.Postgres.RagSearchHit.Position.get -> int
+EFCore.Rag.Postgres.RagSearchHit.RagSearchHit(string! text, object! sourceKey, double score, string! entityName, string! column, int position) -> void
+EFCore.Rag.Postgres.RagSearchHit.Score.get -> double
+EFCore.Rag.Postgres.RagSearchHit.SourceKey.get -> object!
+EFCore.Rag.Postgres.RagSearchHit.Text.get -> string!
+EFCore.Rag.Postgres.RagSearchOptions<TEntity>
+EFCore.Rag.Postgres.RagSearchOptions<TEntity>.Count.get -> int
+EFCore.Rag.Postgres.RagSearchOptions<TEntity>.Count.set -> void
+EFCore.Rag.Postgres.RagSearchOptions<TEntity>.Filter.get -> System.Linq.Expressions.Expression<System.Func<TEntity!, bool>!>?
+EFCore.Rag.Postgres.RagSearchOptions<TEntity>.Filter.set -> void
+EFCore.Rag.Postgres.RagSearchOptions<TEntity>.MinimumScore.get -> double?
+EFCore.Rag.Postgres.RagSearchOptions<TEntity>.MinimumScore.set -> void
+EFCore.Rag.Postgres.RagSearchOptions<TEntity>.RagSearchOptions() -> void
