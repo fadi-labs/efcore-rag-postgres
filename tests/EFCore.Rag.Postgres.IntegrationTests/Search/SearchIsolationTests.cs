@@ -24,7 +24,7 @@ public class SearchIsolationTests(PostgresFixture postgres)
         string all,
         string closest)
     {
-        await using var host = await TwoTenantsAsync(await postgres.CreateDatabaseAsync());
+        await using var host = await TwoTenantsAsync(await postgres.CreateSchemaAsync());
 
         var hits = await host.SearchAsync<Note>(Question, tenant: tenant);
         var first = await host.SearchAsync(Question, new RagSearchOptions<Note> { Count = 1 }, tenant);
@@ -46,7 +46,7 @@ public class SearchIsolationTests(PostgresFixture postgres)
     [MemberData(nameof(Filters))]
     public async Task A_filter_narrows_the_results_and_cannot_widen_them(string name, string expected)
     {
-        await using var host = await TwoTenantsAsync(await postgres.CreateDatabaseAsync(test: $"filter_{name}"));
+        await using var host = await TwoTenantsAsync(await postgres.CreateSchemaAsync(test: $"filter_{name}"));
         Expression<Func<Note, bool>> filter = name switch
         {
             "own row" => n => n.Id == 2,
@@ -64,7 +64,7 @@ public class SearchIsolationTests(PostgresFixture postgres)
     [Fact]
     public async Task A_filter_is_applied_before_the_count()
     {
-        await using var host = await TwoTenantsAsync(await postgres.CreateDatabaseAsync());
+        await using var host = await TwoTenantsAsync(await postgres.CreateSchemaAsync());
 
         var hits = await host.SearchAsync(
             Question, new RagSearchOptions<Note> { Count = 1, Filter = n => n.Id == 2 });
@@ -75,7 +75,7 @@ public class SearchIsolationTests(PostgresFixture postgres)
     [Fact]
     public async Task An_optional_filter_with_no_value_keeps_the_query_filters()
     {
-        await using var host = await TwoTenantsAsync(await postgres.CreateDatabaseAsync());
+        await using var host = await TwoTenantsAsync(await postgres.CreateSchemaAsync());
         Holder? holder = null;
 
         var hits = await host.SearchAsync(
@@ -89,7 +89,7 @@ public class SearchIsolationTests(PostgresFixture postgres)
     [Fact]
     public async Task A_filter_cannot_remove_the_query_filters()
     {
-        await using var host = await TwoTenantsAsync(await postgres.CreateDatabaseAsync());
+        await using var host = await TwoTenantsAsync(await postgres.CreateSchemaAsync());
         await using var scope = host.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<IndexContext>();
         var retriever = scope.ServiceProvider.GetRequiredService<IRagRetriever>();
@@ -120,7 +120,7 @@ public class SearchIsolationTests(PostgresFixture postgres)
     {
         var log = new SearchSql();
         await using var host = await TwoTenantsAsync(
-            await postgres.CreateDatabaseAsync(test: $"captured_{kind}"), log);
+            await postgres.CreateSchemaAsync(test: $"captured_{kind}"), log);
         await using var scope = host.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<IndexContext>();
         IReadOnlyList<string> texts = ["1 far", "2 far"];
@@ -172,7 +172,7 @@ public class SearchIsolationTests(PostgresFixture postgres)
     [Fact]
     public async Task A_query_that_changes_after_the_check_cannot_remove_the_query_filters()
     {
-        await using var host = await TwoTenantsAsync(await postgres.CreateDatabaseAsync());
+        await using var host = await TwoTenantsAsync(await postgres.CreateSchemaAsync());
         await using var scope = host.CreateAsyncScope();
         var changing = new Changing(scope.ServiceProvider.GetRequiredService<IndexContext>(), throwsFirst: false);
         var retriever = scope.ServiceProvider.GetRequiredService<IRagRetriever>();
@@ -188,7 +188,7 @@ public class SearchIsolationTests(PostgresFixture postgres)
     [Fact]
     public async Task A_value_that_cannot_be_checked_is_never_run()
     {
-        await using var host = await TwoTenantsAsync(await postgres.CreateDatabaseAsync());
+        await using var host = await TwoTenantsAsync(await postgres.CreateSchemaAsync());
         await using var scope = host.CreateAsyncScope();
         var changing = new Changing(scope.ServiceProvider.GetRequiredService<IndexContext>(), throwsFirst: true);
         var retriever = scope.ServiceProvider.GetRequiredService<IRagRetriever>();

@@ -8,7 +8,7 @@ public class PgvectorVersionTests(PostgresFixture postgres)
     [Fact]
     public async Task Pgvector_0_8_0_works()
     {
-        var database = await postgres.CreateDatabaseAsync(PostgresFixture.Minimum);
+        var database = await postgres.CreateTemporaryDatabaseAsync(PostgresFixture.Minimum);
 
         await MigrationHarness.MigrateNewDatabaseAsync(database);
 
@@ -22,7 +22,7 @@ public class PgvectorVersionTests(PostgresFixture postgres)
     [InlineData(true)]
     public async Task Pgvector_0_7_4_fails_with_a_clear_error_and_leaves_no_rag_tables(bool extensionAlreadyExists)
     {
-        var database = await postgres.CreateDatabaseAsync(PostgresFixture.TooOld);
+        var database = await postgres.CreateTemporaryDatabaseAsync(PostgresFixture.TooOld);
         if (extensionAlreadyExists)
         {
             await Sql.ExecuteAsync(database, "CREATE EXTENSION vector");
@@ -38,7 +38,7 @@ public class PgvectorVersionTests(PostgresFixture postgres)
     [Fact]
     public async Task The_version_check_also_runs_for_a_chunk_table_in_another_schema()
     {
-        var database = await postgres.CreateDatabaseAsync(PostgresFixture.TooOld);
+        var database = await postgres.CreateTemporaryDatabaseAsync(PostgresFixture.TooOld);
 
         var error = await Assert.ThrowsAsync<PostgresException>(
             () => MigrationHarness.MigrateNewDatabaseAsync(database, productsInSales: true));
@@ -52,7 +52,7 @@ public class PgvectorVersionTests(PostgresFixture postgres)
     [Fact]
     public async Task Versions_are_compared_as_numbers()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateTemporaryDatabaseAsync();
         await RecordVersionAsync(database, "0.10.0");
 
         await MigrationHarness.MigrateNewDatabaseAsync(database);
@@ -63,7 +63,7 @@ public class PgvectorVersionTests(PostgresFixture postgres)
     [Fact]
     public async Task A_version_below_0_8_is_rejected_whatever_the_image()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateTemporaryDatabaseAsync();
         await RecordVersionAsync(database, "0.7.10");
 
         var error = await Assert.ThrowsAsync<PostgresException>(

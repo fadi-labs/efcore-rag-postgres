@@ -13,7 +13,7 @@ public class SharedTypeSearchTests(PostgresFixture postgres)
     [Fact]
     public async Task A_shared_type_entity_is_searched_with_its_query_filter()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         var generator = new FakeEmbeddingGenerator();
         generator.Known[Question] = [1, 0, 0];
         generator.Known["own"] = [1, 1, 0];
@@ -24,7 +24,7 @@ public class SharedTypeSearchTests(PostgresFixture postgres)
         await using var host = services.BuildServiceProvider(validateScopes: true);
         await using var scope = host.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<SharedContext>();
-        await context.Database.EnsureCreatedAsync();
+        await context.CreateTablesAsync();
         context.Set<Entry>("Memo").AddRange(
             new Entry { Id = 1, TenantId = 1, Text = "own" },
             // The closest match, which another tenant owns.

@@ -34,7 +34,7 @@ public class SearchTransactionTests(PostgresFixture postgres)
     [InlineData("no transaction", true, true)]
     public async Task A_selective_search_gives_the_full_count(string transaction, bool enlist, bool retryOnFailure)
     {
-        var database = await postgres.CreateDatabaseAsync(
+        var database = await postgres.CreateSchemaAsync(
             PostgresFixture.Minimum, $"tx{(enlist ? 1 : 0)}{(retryOnFailure ? 1 : 0)}_{transaction.Replace(' ', '_')}");
         var generator = new FakeEmbeddingGenerator();
         generator.Known["question"] = [1];

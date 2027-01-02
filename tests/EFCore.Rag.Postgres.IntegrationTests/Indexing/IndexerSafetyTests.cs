@@ -17,7 +17,7 @@ public class IndexerSafetyTests(PostgresFixture postgres)
     [InlineData(true)]
     public async Task A_failed_save_keeps_the_old_chunks(bool retryOnFailure)
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         await using var host = IndexHost.Create(
             database,
             new FakeEmbeddingGenerator(),
@@ -45,7 +45,7 @@ public class IndexerSafetyTests(PostgresFixture postgres)
     [Fact]
     public async Task A_transient_error_is_retried_by_the_execution_strategy()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         await using var host = IndexHost.Create(database, new FakeEmbeddingGenerator(), retryOnFailure: true);
         await host.CreateTablesAsync();
         await host.AddAsync(new Note { Id = 1, TenantId = 1, Text = "boots" });
@@ -63,7 +63,7 @@ public class IndexerSafetyTests(PostgresFixture postgres)
     [Fact]
     public async Task Text_that_changes_during_embedding_is_not_marked_as_current()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         var generator = new FakeEmbeddingGenerator();
         await using var host = IndexHost.Create(database, generator);
         await host.CreateTablesAsync();
@@ -92,7 +92,7 @@ public class IndexerSafetyTests(PostgresFixture postgres)
     [Fact]
     public async Task A_new_row_that_changes_during_embedding_gets_no_state()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         var generator = new FakeEmbeddingGenerator();
         await using var host = IndexHost.Create(database, generator);
         await host.CreateTablesAsync();
@@ -111,7 +111,7 @@ public class IndexerSafetyTests(PostgresFixture postgres)
     [InlineData(true)]
     public async Task A_row_deleted_during_embedding_is_skipped(bool hadState)
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         var generator = new FakeEmbeddingGenerator();
         await using var host = IndexHost.Create(database, generator);
         await host.CreateTablesAsync();
@@ -137,7 +137,7 @@ public class IndexerSafetyTests(PostgresFixture postgres)
     [Fact]
     public async Task A_delete_during_the_save_of_an_indexed_row_waits_for_it()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         await using var host = IndexHost.Create(database, new FakeEmbeddingGenerator());
         await host.CreateTablesAsync();
         await host.AddAsync(new Note { Id = 1, TenantId = 1, Text = "boots" });
@@ -196,7 +196,7 @@ public class IndexerSafetyTests(PostgresFixture postgres)
     [Fact]
     public async Task A_vector_of_the_wrong_size_during_indexing_writes_nothing()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         var generator = new FakeEmbeddingGenerator { DocumentDimensions = 4 };
         await using var host = IndexHost.Create(database, generator);
         await host.CreateTablesAsync();

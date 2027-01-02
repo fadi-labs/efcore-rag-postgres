@@ -224,6 +224,39 @@ Work through these in order, one pull request per task. Requirement ids refer to
       - **Not included:** hybrid search, reranking, fuzzy search, the agent tool (T06).
     - Change after the build (2027-01-01): the filter check no longer reads and rewrites the caller's filter. An interceptor that `UseRag` registers checks the query that EF Core compiles, because reviews kept finding ways to hide `IgnoreQueryFilters` from a check of the expression. Only a direct call is still rejected before the question is embedded. `Search/RagFilterCheck` in the file list above was replaced by `Setup/RagSearchGuard`. See [ADR 0006](decisions/0006-retriever-and-score.md).
 
+- [x] **T14: Fewer integration test databases**
+
+  After a run, the results are in one database per framework, with one schema per test.
+
+  - Requirements: none. Test infrastructure only.
+  - Depends on: T03
+  - Acceptance criteria:
+    - After a full run, the servers on ports 54320 and 54321 each have only `rag_tests_net10` and `rag_tests_net11` from the tests, and the server on port 54322 has none. *Check: list the databases after a run.*
+    - Each test that does not use migrations has its own schema, named after the test, and its tables and rows stay after the run. *Check: list the schemas and read rows.*
+    - A new run replaces the results of the previous run on the same framework only. *Check: run twice, and run one framework alone.*
+    - All existing tests pass on both frameworks, with no assertion changed. *Integration.*
+  - Non-goals: changes in `src/`, sharing tables between tests, keeping the data of migration tests.
+  - ADR: none. No public API or database schema change.
+  - Plan (approved 2027-01-02):
+    - Decisions:
+      - **One database per framework**, because runs on .NET 10 and .NET 11 can overlap.
+      - **Schema through the connection string:** `Search Path` is the test schema, then `public`. The `vector` extension is installed once per database, in `public`.
+      - **Tests that scaffold or apply migrations use a temporary database** (`MigrationTests`, `PgvectorVersionTests`, `CascadeDeleteTests`), because they install or change the extension, or use fixed schema names. Each such test replaces it, and it is dropped at the end of the run. Its data cannot be inspected afterwards.
+    - Steps:
+      1. Run the integration tests first, to have a baseline on both frameworks.
+      2. `PostgresFixture`: recreate `rag_tests_net<major>` on first use of a server in a run. Add a method that creates a schema for a test and one that creates the temporary database. Keep the clear error when a server is not running.
+      3. Create tables with `IRelationalDatabaseCreator.CreateTablesAsync` instead of `EnsureCreatedAsync`, which can skip creation when another schema already has tables.
+      4. Limit `Sql.TablesAsync` and `Sql.IndexesAsync` to the current schema. Analyze only the filled tables in `SearchPlanTests.FillAsync`.
+      5. Move the migration tests to the temporary database, and the other tests to schemas.
+      6. Update the comments in `compose.yaml` and the fixture, and the commands in `AGENTS.md` if needed.
+      7. Run build, unit tests, integration tests and `dotnet format`, then check the databases and schemas on all three servers.
+    - Files (up to 16, limit 50):
+      - **Integration tests (up to 13):** `PostgresFixture`, `Indexing/` `IndexContext`, `IndexerTests`, `IndexerSafetyTests`; `Migrations/` `MigrationTests`, `PgvectorVersionTests`; `Model/` `CascadeDeleteTests`; `Search/` `SearchTests`, `SearchIsolationTests`, `SearchFilterBypassTests`, `SearchPlanTests`, `SearchTransactionTests`, `SharedTypeSearchTests`
+      - **Other (3):** `compose.yaml`, `AGENTS.md`, `docs/tasks.md`
+    - Risks:
+      - **Old databases:** the many `net10_*` and `net11_*` databases of earlier runs are not removed by the new fixture. `docker compose down -v` deletes them once.
+      - **Hidden dependence on an empty database:** if a test fails only because it shares a database, move it to the temporary database and report it. Do not change its assertions.
+
 - [ ] **T04: Background worker and sweep**
 
   A background worker fills existing rows.
