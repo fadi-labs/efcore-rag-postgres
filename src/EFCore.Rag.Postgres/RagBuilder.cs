@@ -30,6 +30,7 @@ public sealed class RagBuilder
         configure?.Invoke(options);
         _registration.Generator = embeddingGenerator;
         _registration.DocumentOptions = options.Document;
+        _registration.QueryOptions = options.Query;
 
         return this;
     }

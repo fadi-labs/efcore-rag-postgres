@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-31.
+Accepted, 2026-12-31. Amended 2026-12-31: the `Search` group.
 
 ## Context
 
@@ -10,7 +10,7 @@ All internal types were in one folder, `Internal/`. Search and the background wo
 
 ## Decision
 
-Internal types of the core package are in one of six groups under `Internal/`. Each namespace matches its folder.
+Internal types of the core package are in one of seven groups under `Internal/`. Each namespace matches its folder.
 
 | Group | Contents | May use |
 | --- | --- | --- |
@@ -20,6 +20,7 @@ Internal types of the core package are in one of six groups under `Internal/`. E
 | `Chunking` | Splitting and hashing text | none |
 | `Embedding` | Calls to the embedding generator | `Model`, `Setup` |
 | `Indexing` | Indexing rows | `Model`, `Setup`, `Chunking`, `Embedding` |
+| `Search` | Searching the indexed rows | `Model`, `Setup`, `Embedding` |
 
 - Every group may use the public types in the project root. The public types keep their namespaces.
 - `Chunking` does not use EF Core, Npgsql or pgvector.

@@ -19,6 +19,7 @@ public class DependencyRuleTests
         ["Chunking"] = [],
         ["Embedding"] = ["Model", "Setup"],
         ["Indexing"] = ["Model", "Setup", "Chunking", "Embedding"],
+        ["Search"] = ["Model", "Setup", "Embedding"],
     };
 
     private static readonly string[] NotForChunking = ["Microsoft.EntityFrameworkCore", "Npgsql", "Pgvector"];
@@ -68,9 +69,9 @@ public class DependencyRuleTests
     [Fact]
     public void A_group_without_a_list_fails()
     {
-        var violations = Check(Sample("Search", "internal class Retriever { }"));
+        var violations = Check(Sample("Reranking", "internal class Reranker { }"));
 
-        Assert.Equal(["Retriever is in the group 'Search', which has no list of what it may use."], violations);
+        Assert.Equal(["Reranker is in the group 'Reranking', which has no list of what it may use."], violations);
     }
 
     [Fact]

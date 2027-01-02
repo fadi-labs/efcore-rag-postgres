@@ -10,4 +10,6 @@ internal sealed class RagRegistration(Type contextType)
     public IEmbeddingGenerator<string, Embedding<float>>? Generator { get; set; }
 
     public EmbeddingGenerationOptions? DocumentOptions { get; set; }
+
+    public EmbeddingGenerationOptions? QueryOptions { get; set; }
 }

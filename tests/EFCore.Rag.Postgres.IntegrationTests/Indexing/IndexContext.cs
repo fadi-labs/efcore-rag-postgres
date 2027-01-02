@@ -1,6 +1,7 @@
 using EFCore.Rag.Postgres.TestSupport;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -66,6 +67,9 @@ public class IndexContext(DbContextOptions<IndexContext> options, IndexSettings 
 {
     public IndexSettings Settings { get; } = settings;
 
+    // The signed-in tenant of one context, so that two scopes of one host can be two tenants.
+    public int Tenant { get; set; } = settings.Tenant;
+
     public DbSet<Note> Notes => Set<Note>();
 
     public DbSet<Page> Pages => Set<Page>();
@@ -76,7 +80,7 @@ public class IndexContext(DbContextOptions<IndexContext> options, IndexSettings 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<Note>().HasQueryFilter(n => n.TenantId == Settings.Tenant && !n.Deleted);
+        modelBuilder.Entity<Note>().HasQueryFilter(n => n.TenantId == Tenant && !n.Deleted);
         modelBuilder.Entity<Code>(code =>
         {
             code.ToTable("codes");
@@ -117,11 +121,19 @@ internal static class IndexHost
         FakeEmbeddingGenerator generator,
         IndexSettings? settings = null,
         Action<RagEmbeddingOptions>? configure = null,
-        bool retryOnFailure = false)
+        bool retryOnFailure = false,
+        IInterceptor? interceptor = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton(settings ?? new IndexSettings());
-        services.AddDbContext<IndexContext>(options => Configure(options, database, retryOnFailure));
+        services.AddDbContext<IndexContext>(options =>
+        {
+            Configure(options, database, retryOnFailure);
+            if (interceptor is not null)
+            {
+                options.AddInterceptors(interceptor);
+            }
+        });
         services.AddEFCoreRag<IndexContext>().UseEmbeddingGenerator(generator, configure);
 
         return services.BuildServiceProvider(validateScopes: true);
@@ -141,6 +153,19 @@ internal static class IndexHost
 
     public static Task<RagIndexResult> IndexAsync(this ServiceProvider host)
         => host.GetRequiredService<IRagIndexer>().IndexAsync();
+
+    // Searches in a scope of its own, as a request of one tenant.
+    public static async Task<IReadOnlyList<RagSearchHit>> SearchAsync<TEntity>(
+        this ServiceProvider host,
+        string question,
+        RagSearchOptions<TEntity>? options = null,
+        int tenant = 1)
+        where TEntity : class
+    {
+        await using var scope = host.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IndexContext>().Tenant = tenant;
+        return await scope.ServiceProvider.GetRequiredService<IRagRetriever>().SearchAsync(question, options);
+    }
 
     public static async Task InContextAsync(this ServiceProvider host, Func<IndexContext, Task> action)
     {

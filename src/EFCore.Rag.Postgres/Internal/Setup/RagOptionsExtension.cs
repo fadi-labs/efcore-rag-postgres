@@ -1,6 +1,7 @@
 using EFCore.Rag.Postgres.Internal.Migrations;
 using EFCore.Rag.Postgres.Internal.Model;
 
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -19,7 +20,8 @@ internal sealed class RagOptionsExtension : IDbContextOptionsExtension
     public void ApplyServices(IServiceCollection services)
         => services
             .AddScoped<IMigrationsSqlGenerator, RagMigrationsSqlGenerator>()
-            .AddSingleton<IConventionSetPlugin, RagModelConvention>();
+            .AddSingleton<IConventionSetPlugin, RagModelConvention>()
+            .AddSingleton<IInterceptor, RagSearchGuard>();
 
     public void Validate(IDbContextOptions options)
     {

@@ -6,6 +6,8 @@ Notable changes to the published packages. Versions follow [semantic versioning]
 
 ### Added
 
+- `IRagRetriever` searches the indexed rows and returns chunks with their source key, cosine similarity and citation details. It joins to the source entity, so query filters apply, and takes a count, a minimum score and a LINQ filter on the source entity. A search whose compiled query ignores query filters is rejected. A subquery of the filter that EF Core runs separately is not checked: it cannot add rows to the hits, but it can reveal whether other rows exist. After a model change, results are incomplete until re-indexing has finished.
+- `QueryOptions` sets the options of the embedding call for a question.
 - `HasRag` marks a string column for RAG, and a normal migration creates the chunk table, the index state table, the pgvector extension and the indexes.
 - `AddEFCoreRag` and `UseEmbeddingGenerator` set up indexing with any `IEmbeddingGenerator`, and `IRagIndexer` chunks and embeds the registered tables on demand. It covers the rows of all tenants and soft-deleted rows, whose text is sent to the embedding provider.
 - `ChunkSize` and `ChunkOverlap` set how long text is split, in tokens. Counts are approximate for models that are not from OpenAI.

@@ -1,6 +1,7 @@
 using EFCore.Rag.Postgres;
 using EFCore.Rag.Postgres.Internal.Embedding;
 using EFCore.Rag.Postgres.Internal.Indexing;
+using EFCore.Rag.Postgres.Internal.Search;
 using EFCore.Rag.Postgres.Internal.Setup;
 
 using Microsoft.EntityFrameworkCore;
@@ -17,8 +18,8 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static class RagServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds <see cref="IRagIndexer"/> for a <see cref="DbContext"/> that is registered with dependency injection,
-    /// and applies <c>UseRag</c> to its options. When a host starts, it embeds one fixed word and fails if the
+    /// Adds <see cref="IRagIndexer"/> and the scoped <see cref="IRagRetriever"/> for a <see cref="DbContext"/> that is
+    /// registered with dependency injection, and applies <c>UseRag</c> to its options. When a host starts, it embeds one fixed word and fails if the
     /// vector size differs from the configured dimensions. Startup waits 10 seconds for the provider, then logs a
     /// warning and continues. All registered entities need the same dimensions. Call
     /// <see cref="RagBuilder.UseEmbeddingGenerator"/> on the result to choose the model.
@@ -63,6 +64,8 @@ public static class RagServiceCollectionExtensions
             provider.GetService<ILogger<RagStartupCheck>>() ?? NullLogger<RagStartupCheck>.Instance));
         services.AddSingleton<IHostedService>(provider => provider.GetRequiredService<RagStartupCheck>());
         services.TryAddSingleton<IRagIndexer, RagIndexer>();
+        // Scoped, so that a search uses the caller's DbContext and the tenant of its query filters.
+        services.TryAddScoped<IRagRetriever, RagRetriever>();
 
         return new RagBuilder(added);
     }
