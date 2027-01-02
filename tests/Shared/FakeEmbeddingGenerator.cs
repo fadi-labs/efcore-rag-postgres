@@ -38,6 +38,9 @@ public sealed class FakeEmbeddingGenerator(int dimensions = 3, string? modelId =
 
     public CancellationToken LastToken { get; private set; }
 
+    // Vectors for given texts, padded with zeros to the size. Other texts get the hashed vector.
+    public Dictionary<string, float[]> Known { get; } = [];
+
     public void Clear() => _calls.Clear();
 
     public static float[] Vector(string text, int dimensions)
@@ -80,7 +83,10 @@ public sealed class FakeEmbeddingGenerator(int dimensions = 3, string? modelId =
         }
 
         return new GeneratedEmbeddings<Embedding<float>>(
-            inputs.Select(text => new Embedding<float>(Vector(text, size))));
+            inputs.Select(text => new Embedding<float>(
+                Known.TryGetValue(text, out var known)
+                    ? [.. known, .. new float[size - known.Length]]
+                    : Vector(text, size))));
     }
 
     public object? GetService(Type serviceType, object? serviceKey = null)
