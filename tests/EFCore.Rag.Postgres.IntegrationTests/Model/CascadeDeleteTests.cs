@@ -18,7 +18,7 @@ public class CascadeDeleteTests(PostgresFixture postgres)
     [InlineData(DeleteWith.RawSql)]
     public async Task Deleting_a_source_row_deletes_its_chunks_and_state(DeleteWith deleteWith)
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateTemporaryDatabaseAsync();
         await MigrationHarness.MigrateNewDatabaseAsync(database);
 
         var deleted = new Product { TenantId = 1, Description = "Tent" };
@@ -63,7 +63,7 @@ public class CascadeDeleteTests(PostgresFixture postgres)
     [Fact]
     public async Task Deleting_a_source_row_in_another_schema_deletes_its_chunks_and_state()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateTemporaryDatabaseAsync();
         await MigrationHarness.MigrateNewDatabaseAsync(database, productsInSales: true);
         var product = new Product { TenantId = 1, Description = "Tent" };
         await using var context = new ShopContext(database, productsInSales: true);
@@ -81,7 +81,7 @@ public class CascadeDeleteTests(PostgresFixture postgres)
     [Fact]
     public async Task Cascade_is_kept_when_the_application_restricts_all_foreign_keys()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateTemporaryDatabaseAsync();
         var assembly = await MigrationHarness.MigrateNewDatabaseAsync(database, restrictForeignKeys: true);
         var product = new Product { TenantId = 1, Description = "Tent" };
         await using var context = new ShopContext(database, migrations: assembly, restrictForeignKeys: true);
@@ -99,7 +99,7 @@ public class CascadeDeleteTests(PostgresFixture postgres)
     [Fact]
     public async Task A_second_migration_is_empty_when_the_application_restricts_all_foreign_keys()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateTemporaryDatabaseAsync();
         var assembly = await MigrationHarness.MigrateNewDatabaseAsync(database, restrictForeignKeys: true);
         using var context = new ShopContext(database, migrations: assembly, restrictForeignKeys: true);
 

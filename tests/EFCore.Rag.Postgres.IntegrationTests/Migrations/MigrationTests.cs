@@ -18,7 +18,7 @@ public class MigrationTests(PostgresFixture postgres)
     [Fact]
     public async Task Migration_compiles_applies_and_creates_the_storage()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateTemporaryDatabaseAsync();
 
         await MigrationHarness.MigrateNewDatabaseAsync(database);
 
@@ -98,7 +98,7 @@ public class MigrationTests(PostgresFixture postgres)
     [Fact]
     public async Task A_second_migration_with_no_model_change_is_empty()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateTemporaryDatabaseAsync();
         ScaffoldedMigration first;
         using (var context = new ShopContext(database))
         {
@@ -131,7 +131,7 @@ public class MigrationTests(PostgresFixture postgres)
     [Fact]
     public async Task Changing_only_the_chunk_settings_gives_an_empty_migration()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateTemporaryDatabaseAsync();
         ScaffoldedMigration first;
         using (var context = Create(new IndexSettings()))
         {
@@ -179,7 +179,7 @@ public class MigrationTests(PostgresFixture postgres)
     {
         const string Products = """SELECT "Id", "TenantId", "Description", "Deleted", xmin FROM "Products" ORDER BY "Id" """;
         const string Articles = """SELECT "Id", "Body", xmin FROM "Articles" """;
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateTemporaryDatabaseAsync();
 
         ScaffoldedMigration initial;
         using (var context = new ShopContext(database, withRag: false))
@@ -231,7 +231,7 @@ public class MigrationTests(PostgresFixture postgres)
     [Fact]
     public async Task An_idempotent_script_creates_the_storage_and_can_run_twice()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateTemporaryDatabaseAsync();
         ScaffoldedMigration scaffolded;
         using (var context = new ShopContext(database))
         {
@@ -252,7 +252,7 @@ public class MigrationTests(PostgresFixture postgres)
     [Fact]
     public async Task Rag_tables_of_a_source_table_in_another_schema_are_created_there()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateTemporaryDatabaseAsync();
         ScaffoldedMigration first;
         using (var context = new ShopContext(database, productsInSales: true))
         {
@@ -324,7 +324,7 @@ public class MigrationTests(PostgresFixture postgres)
     [Fact]
     public async Task Migrations_add_fails_without_UseRag_even_with_UseVector()
     {
-        var database = await postgres.CreateDatabaseAsync(PostgresFixture.TooOld);
+        var database = await postgres.CreateTemporaryDatabaseAsync(PostgresFixture.TooOld);
         using var context = new ShopContext(database, productsInSales: true, vectorWithoutRag: true);
 
         var error = Assert.Throws<InvalidOperationException>(
@@ -336,7 +336,7 @@ public class MigrationTests(PostgresFixture postgres)
     [Fact]
     public async Task Migrations_add_fails_for_a_second_rag_column_on_an_entity()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateTemporaryDatabaseAsync();
         using var context = new TwoColumnContext(database);
 
         var error = Assert.Throws<InvalidOperationException>(

@@ -3,6 +3,7 @@ using EFCore.Rag.Postgres.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EFCore.Rag.Postgres.IntegrationTests;
@@ -174,7 +175,11 @@ internal static class IndexHost
     }
 
     public static Task CreateTablesAsync(this ServiceProvider host)
-        => host.InContextAsync(context => context.Database.EnsureCreatedAsync());
+        => host.InContextAsync(context => context.CreateTablesAsync());
+
+    // Not EnsureCreated, which creates nothing when another schema of the database already has tables.
+    public static Task CreateTablesAsync(this DbContext context)
+        => context.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
 
     public static Task AddAsync(this ServiceProvider host, params object[] entities)
         => host.InContextAsync(async context =>

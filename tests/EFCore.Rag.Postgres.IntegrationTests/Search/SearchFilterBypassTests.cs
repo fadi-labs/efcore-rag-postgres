@@ -216,7 +216,7 @@ public class SearchFilterBypassTests(PostgresFixture postgres)
         generator.Known["1 deleted"] = [1, 0, 0];
 
         var host = IndexHost.Create(
-            await postgres.CreateDatabaseAsync(test: $"bypass_{name}"), generator, interceptor: interceptor);
+            await postgres.CreateSchemaAsync(test: $"bypass_{name}"), generator, interceptor: interceptor);
         await host.CreateTablesAsync();
         await host.AddAsync(
             new Note { Id = 1, TenantId = 1, Text = "1 near" },

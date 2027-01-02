@@ -22,7 +22,7 @@ public class IndexerTests(PostgresFixture postgres)
     {
         var generator = new FakeEmbeddingGenerator();
         await using var host = IndexHost.Create(
-            await postgres.CreateDatabaseAsync(), generator, new IndexSettings(ChunkSize: 16, ChunkOverlap: 4));
+            await postgres.CreateSchemaAsync(), generator, new IndexSettings(ChunkSize: 16, ChunkOverlap: 4));
         await host.CreateTablesAsync();
         // The context's query filter shows only tenant 1 and hides deleted rows.
         await host.AddAsync(
@@ -69,7 +69,7 @@ public class IndexerTests(PostgresFixture postgres)
     {
         const int Rows = 250;
         var generator = new FakeEmbeddingGenerator();
-        await using var host = IndexHost.Create(await postgres.CreateDatabaseAsync(), generator);
+        await using var host = IndexHost.Create(await postgres.CreateSchemaAsync(), generator);
         await host.CreateTablesAsync();
         var numbers = Enumerable.Range(1, Rows).ToList();
         await host.AddAsync([
@@ -109,7 +109,7 @@ public class IndexerTests(PostgresFixture postgres)
     {
         const int Rows = 150;
         var generator = new FakeEmbeddingGenerator();
-        await using var host = IndexHost.Create(await postgres.CreateDatabaseAsync(), generator);
+        await using var host = IndexHost.Create(await postgres.CreateSchemaAsync(), generator);
         await host.CreateTablesAsync();
         await host.AddAsync([
             .. Enumerable.Range(1, Rows).Select(n => new Blob { Id = BitConverter.GetBytes(n), Text = $"blob {n}" }),
@@ -128,7 +128,7 @@ public class IndexerTests(PostgresFixture postgres)
     public async Task A_derived_type_in_its_own_table_is_indexed()
     {
         var generator = new FakeEmbeddingGenerator();
-        await using var host = IndexHost.Create(await postgres.CreateDatabaseAsync(), generator);
+        await using var host = IndexHost.Create(await postgres.CreateSchemaAsync(), generator);
         await host.CreateTablesAsync();
         await host.AddAsync(new Device { Id = 1 }, new Gadget { Id = 2, Text = "lamp" });
 
@@ -142,7 +142,7 @@ public class IndexerTests(PostgresFixture postgres)
     public async Task Only_changed_text_is_embedded_again()
     {
         var generator = new FakeEmbeddingGenerator();
-        await using var host = IndexHost.Create(await postgres.CreateDatabaseAsync(), generator);
+        await using var host = IndexHost.Create(await postgres.CreateSchemaAsync(), generator);
         await host.CreateTablesAsync();
         await host.AddAsync(
             new Note { Id = 1, TenantId = 1, Text = "boots" },
@@ -169,7 +169,7 @@ public class IndexerTests(PostgresFixture postgres)
     [InlineData(512, 32)]
     public async Task Changed_chunk_settings_embed_the_rows_again(int size, int overlap)
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         var generator = new FakeEmbeddingGenerator();
         await using (var host = IndexHost.Create(database, generator))
         {
@@ -190,7 +190,7 @@ public class IndexerTests(PostgresFixture postgres)
     [Fact]
     public async Task Changed_dimensions_embed_the_rows_again_after_the_chunks_were_cleared()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         await using (var host = IndexHost.Create(database, new FakeEmbeddingGenerator()))
         {
             await host.CreateTablesAsync();
@@ -212,7 +212,7 @@ public class IndexerTests(PostgresFixture postgres)
     [Fact]
     public async Task A_changed_model_replaces_the_chunks()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         await using (var host = IndexHost.Create(database, new FakeEmbeddingGenerator()))
         {
             await host.CreateTablesAsync();
@@ -244,7 +244,7 @@ public class IndexerTests(PostgresFixture postgres)
     public async Task A_row_without_text_has_no_chunks_and_is_marked_done()
     {
         var generator = new FakeEmbeddingGenerator();
-        await using var host = IndexHost.Create(await postgres.CreateDatabaseAsync(), generator);
+        await using var host = IndexHost.Create(await postgres.CreateSchemaAsync(), generator);
         await host.CreateTablesAsync();
         await host.AddAsync(
             new Note { Id = 1, TenantId = 1, Text = null },
@@ -267,7 +267,7 @@ public class IndexerTests(PostgresFixture postgres)
     [Fact]
     public async Task Vectors_above_2000_dimensions_are_stored_as_halfvec()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         await using var host = IndexHost.Create(
             database, new FakeEmbeddingGenerator(dimensions: 2001), new IndexSettings(Dimensions: 2001));
         await host.CreateTablesAsync();
@@ -284,7 +284,7 @@ public class IndexerTests(PostgresFixture postgres)
     public async Task A_provider_error_stops_the_call_and_the_next_call_continues()
     {
         var generator = new FakeEmbeddingGenerator();
-        await using var host = IndexHost.Create(await postgres.CreateDatabaseAsync(), generator);
+        await using var host = IndexHost.Create(await postgres.CreateSchemaAsync(), generator);
         await host.CreateTablesAsync();
         await host.AddAsync([.. Enumerable.Range(1, 150).Select(n => new Note { Id = n, Text = $"note {n}" })]);
         var calls = 0;
@@ -304,7 +304,7 @@ public class IndexerTests(PostgresFixture postgres)
     [Fact]
     public async Task An_entity_that_is_not_registered_is_an_error()
     {
-        await using var host = IndexHost.Create(await postgres.CreateDatabaseAsync(), new FakeEmbeddingGenerator());
+        await using var host = IndexHost.Create(await postgres.CreateSchemaAsync(), new FakeEmbeddingGenerator());
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
             () => host.GetRequiredService<IRagIndexer>().IndexAsync<Product>());

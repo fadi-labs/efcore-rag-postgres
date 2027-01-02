@@ -1,6 +1,7 @@
-# PostgreSQL for the integration tests. The databases stay after a test run, so you can look at them.
+# PostgreSQL for the integration tests. The results stay after a test run, so you can look at them: one database per
+# framework, rag_tests_net<major>, with one schema per test. Tests of migrations use a database that is deleted.
 # Start: docker compose up -d --wait
-# Stop and delete all test databases: docker compose down -v
+# Stop and delete all test results: docker compose down -v
 name: efcore-rag-tests
 
 x-postgres: &postgres

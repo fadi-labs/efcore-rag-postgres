@@ -26,7 +26,7 @@ public class SearchPlanTests(PostgresFixture postgres)
         int dimensions,
         string type)
     {
-        var database = await postgres.CreateDatabaseAsync(port, $"plan_{type}_{port}");
+        var database = await postgres.CreateSchemaAsync(port, $"plan_{type}_{port}");
         var generator = new FakeEmbeddingGenerator(dimensions);
         generator.Known[Question] = [1];
         var explain = new ExplainSearch();
@@ -61,7 +61,7 @@ public class SearchPlanTests(PostgresFixture postgres)
                 (ARRAY[1, 2.0 * i / {Rows} * cos(2.4 * i), 2.0 * i / {Rows} * sin(2.4 * i)]::real[]
                     || array_fill(0::real, ARRAY[{dimensions - 3}]))::{type}({dimensions})
             FROM generate_series(1, {Rows}) AS i;
-            ANALYZE;
+            ANALYZE "Notes", "NoteRagChunks";
             """);
     }
 

@@ -42,7 +42,7 @@ public class SearchTests(PostgresFixture postgres)
         }
 
         await using var host = await IndexedAsync(
-            await postgres.CreateDatabaseAsync(), generator, new IndexSettings(dimensions),
+            await postgres.CreateSchemaAsync(), generator, new IndexSettings(dimensions),
             Note(1, "unrelated"), Note(2, "exact"), Note(3, "opposite"), Note(4, "near"));
 
         var hits = await host.SearchAsync<Note>(Question);
@@ -58,7 +58,7 @@ public class SearchTests(PostgresFixture postgres)
     public async Task The_count_defaults_to_5_and_can_be_set()
     {
         await using var host = await IndexedAsync(
-            await postgres.CreateDatabaseAsync(), Generator(), null,
+            await postgres.CreateSchemaAsync(), Generator(), null,
             [.. Enumerable.Range(1, 60).Select(id => Note(id, $"row {id}"))]);
 
         Assert.Equal(5, (await host.SearchAsync<Note>(Question)).Count);
@@ -74,7 +74,7 @@ public class SearchTests(PostgresFixture postgres)
     public async Task Hits_below_the_minimum_score_are_left_out(double minimum, string expected)
     {
         await using var host = await IndexedAsync(
-            await postgres.CreateDatabaseAsync(), Generator(), null,
+            await postgres.CreateSchemaAsync(), Generator(), null,
             Note(1, "exact"), Note(2, "near"), Note(3, "unrelated"), Note(4, "opposite"));
 
         var hits = await host.SearchAsync(Question, new RagSearchOptions<Note> { MinimumScore = minimum });
@@ -86,7 +86,7 @@ public class SearchTests(PostgresFixture postgres)
     public async Task One_row_can_give_several_hits_with_their_positions()
     {
         await using var host = await IndexedAsync(
-            await postgres.CreateDatabaseAsync(), Generator(), new IndexSettings(ChunkSize: 8, ChunkOverlap: 0),
+            await postgres.CreateSchemaAsync(), Generator(), new IndexSettings(ChunkSize: 8, ChunkOverlap: 0),
             Note(7, "The tent keeps out heavy rain.\n\nPitch it on flat ground.\n\nDry it well before you pack it."));
 
         var hits = await host.SearchAsync(Question, new RagSearchOptions<Note> { Count = 20 });
@@ -104,7 +104,7 @@ public class SearchTests(PostgresFixture postgres)
     {
         var page = Guid.NewGuid();
         await using var host = await IndexedAsync(
-            await postgres.CreateDatabaseAsync(), Generator(), null,
+            await postgres.CreateSchemaAsync(), Generator(), null,
             new Page { Id = page, Text = "exact" },
             new Code { Id = "A-1", Text = "exact" },
             new Ticket { Id = new TicketId(42), Text = "exact" },
@@ -122,7 +122,7 @@ public class SearchTests(PostgresFixture postgres)
     [Fact]
     public async Task Chunks_of_another_model_are_never_compared()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         await using var host = await IndexedAsync(database, Generator(), null, Note(1, "near"), Note(2, "unrelated"));
         // Closer to the question than every chunk of the current model.
         await Sql.ExecuteAsync(database, """
@@ -138,7 +138,7 @@ public class SearchTests(PostgresFixture postgres)
     [Fact]
     public async Task After_a_model_change_rows_are_found_again_when_they_are_indexed_again()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         await using var before = await IndexedAsync(database, Generator(), null, Note(1, "exact"));
         await using var after = IndexHost.Create(database, Generator("new-model"));
 
@@ -151,7 +151,7 @@ public class SearchTests(PostgresFixture postgres)
     [Fact]
     public async Task A_search_with_retries_on_repeats_after_a_transient_error()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         await using var indexed = await IndexedAsync(database, Generator(), null, Note(1, "exact"));
         var failure = new FailFirstSearch();
         await using var host = IndexHost.Create(database, Generator(), retryOnFailure: true, interceptor: failure);
@@ -166,7 +166,7 @@ public class SearchTests(PostgresFixture postgres)
     [InlineData(true)]
     public async Task A_search_leaves_the_setting_of_the_connection_as_it_was(bool retryOnFailure)
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         await using var indexed = await IndexedAsync(database, Generator(), null, Note(1, "exact"));
         await using var host = IndexHost.Create(database, Generator(), retryOnFailure: retryOnFailure);
         await using var scope = host.CreateAsyncScope();
@@ -185,7 +185,7 @@ public class SearchTests(PostgresFixture postgres)
     [InlineData(true)]
     public async Task A_search_in_the_callers_transaction_uses_it_and_restores_the_setting(bool retryOnFailure)
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         await using var indexed = await IndexedAsync(database, Generator(), null, Note(1, "exact"), Note(2, "near"));
         await using var host = IndexHost.Create(database, Generator(), retryOnFailure: retryOnFailure);
         await using var scope = host.CreateAsyncScope();
@@ -211,7 +211,7 @@ public class SearchTests(PostgresFixture postgres)
     [Fact]
     public async Task A_search_in_a_TransactionScope_uses_it_and_restores_the_setting()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         await using var host = await IndexedAsync(database, Generator(), null, Note(1, "exact"));
         await using var scope = host.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<IndexContext>();
@@ -229,7 +229,7 @@ public class SearchTests(PostgresFixture postgres)
     [Fact]
     public async Task A_failed_search_in_the_callers_transaction_restores_the_setting()
     {
-        var database = await postgres.CreateDatabaseAsync();
+        var database = await postgres.CreateSchemaAsync();
         await using var indexed = await IndexedAsync(database, Generator(), null, Note(1, "exact"));
         await using var host = IndexHost.Create(database, Generator(), interceptor: new FailFirstSearch());
         await using var scope = host.CreateAsyncScope();
